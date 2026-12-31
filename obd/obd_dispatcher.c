@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "obd_dtc.h"
 #include "obd_pids.h"
 
 static const char HEX[] = "0123456789ABCDEF";
@@ -59,6 +60,15 @@ static size_t hex3(char* out, size_t len, size_t cap, uint16_t v) {
     return 3;
 }
 
+static size_t hexbytes(
+    char* out, size_t len, size_t cap, const uint8_t* b, size_t n, bool spaces) {
+    for(size_t i = 0; i < n; i++) {
+        len += hex2(out, len, cap, b[i]);
+        if(spaces && i + 1 < n) len += app(out, len, cap, " ");
+    }
+    return len;
+}
+
 bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t cap) {
     if(cap == 0) return false;
     const Elm327Config* cfg = req->cfg;
@@ -81,7 +91,7 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
     out[0] = 0;
 
     // Ignition off / ECU unavailable.
-    const VehicleState* v = vstate;
+    VehicleState* v = (VehicleState*)vstate;
     if(v && !v->ignition_on) {
         len += app(out, len, cap, "NO DATA");
         if(cfg && cfg->linefeed_crlf) len += app(out, len, cap, "\r\n");
@@ -89,7 +99,30 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
         return true;
     }
 
-    if(req->mode == 0x01) {
+    bool spaces = cfg && cfg->spaces;
+
+    if(req->mode == 0x04) {
+        if(v) obd_dtc_clear(v);
+        len += app(out, len, cap, "44");
+    } else if(req->mode == 0x03 || req->mode == 0x07 || req->mode == 0x0A) {
+        uint8_t buf[20];
+        size_t bn = v ? obd_dtc_build(v, req->mode, buf) : 0;
+        len += hexbytes(out, len, cap, buf, bn, spaces);
+    } else if(req->mode == 0x09) {
+        if(req->pid == 0x02) {
+            len += app(out, len, cap, "49 02 ");
+            len += app(out, len, cap, obd_vin_get());
+        } else if(req->pid == 0x00) {
+            size_t rn;
+            const ObdPidDef* regs = obd_pid_registry(&rn);
+            uint8_t bmp[4];
+            obd_pid_bitmap(bmp, regs, rn);
+            len += app(out, len, cap, "49 00 ");
+            len += hexbytes(out, len, cap, bmp, 4, spaces);
+        } else {
+            len += app(out, len, cap, "NO DATA");
+        }
+    } else if(req->mode == 0x01) {
         uint8_t data[8];
         uint8_t dlen = 0;
         bool ok = obd_pid_encode(req->pid, vstate, data, &dlen);

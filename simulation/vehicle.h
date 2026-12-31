@@ -38,6 +38,10 @@ typedef struct {
     bool mil;                  // malfunction indicator lamp
     uint8_t dtc_count;         // number of stored DTCs
     uint16_t dtcs[8];          // stored diagnostic trouble codes
+    uint8_t pending_count;     // number of pending DTCs
+    uint16_t pending[8];       // pending diagnostic trouble codes
+    uint8_t perm_count;        // number of permanent DTCs
+    uint16_t perm[8];          // permanent diagnostic trouble codes
     uint8_t obd_std;           // OBD standard supported
     uint16_t fuel_air_raw;     // commanded fuel air (wideband)
     uint8_t air_temp_raw;      // underhood temp degC + 40

@@ -6,6 +6,7 @@ extern int test_elm327_commands(void);
 extern int test_obd_pids(void);
 extern int test_obd_dispatcher(void);
 extern int test_obd_addressing(void);
+extern int test_obd_dtc(void);
 extern int test_vehicle(void);
 extern int test_ble_transport(void);
 extern int test_vehicle_dynamic(void);
@@ -19,6 +20,7 @@ int main(void) {
     r |= test_obd_pids();
     r |= test_obd_dispatcher();
     r |= test_obd_addressing();
+    r |= test_obd_dtc();
     r |= test_vehicle();
     r |= test_ble_transport();
     r |= test_vehicle_dynamic();
