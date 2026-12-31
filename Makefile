@@ -4,6 +4,8 @@ LDFLAGS ?= -fsanitize=address,undefined
 INC := -I.
 
 PORTABLE := $(wildcard elm327/*.c obd/*.c simulation/*.c)
+# ble_transport.c is portable (no Flipper headers); the rest of ble/ is not.
+PORTABLE += ble/ble_transport.c
 TESTS := $(wildcard tests/test_*.c)
 
 BUILD := build

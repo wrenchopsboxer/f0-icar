@@ -6,6 +6,7 @@ extern int test_elm327_commands(void);
 extern int test_obd_pids(void);
 extern int test_obd_dispatcher(void);
 extern int test_vehicle(void);
+extern int test_ble_transport(void);
 
 int main(void) {
     int r = 0;
@@ -15,6 +16,7 @@ int main(void) {
     r |= test_obd_pids();
     r |= test_obd_dispatcher();
     r |= test_vehicle();
+    r |= test_ble_transport();
     if(r == 0) printf("all tests passed\n");
     return r ? 1 : 0;
 }
