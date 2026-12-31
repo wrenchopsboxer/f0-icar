@@ -16,6 +16,8 @@ typedef enum {
     SCEN_ENGINE_OVERHEAT,
     SCEN_CVT_OVERHEAT,
     SCEN_CHARGING_FAIL,
+    SCEN_MANUAL, // no auto driving; manual accelerator controls
+    SCEN_COUNT,
 } ScenarioId;
 
 // Config-tunable scenario parameters.
@@ -27,6 +29,7 @@ typedef struct {
 } ScenarioConfig;
 
 void scenario_set_config(const ScenarioConfig* cfg);
+const char* scenario_name(ScenarioId id);
 // Apply a scenario to the state at simulation time t_ms. Dynamic scenarios set
 // the driving inputs (accelerator/throttle); vehicle_step then evolves them.
 void scenario_apply(VehicleState* st, ScenarioId id, uint32_t t_ms);

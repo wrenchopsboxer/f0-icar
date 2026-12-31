@@ -88,18 +88,62 @@ static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
 static void sim_cb(void* ctx) {
     ObdsimApp* app = ctx;
     app->sim_ticks++;
-    vehicle_step(&app->vstate, 100); // 10 Hz
+    uint32_t dt = 100 * obdsim_mult(app->time_mult_idx);
+    app->sim_ms += dt;
+    scenario_apply(&app->vstate, app->scenario, app->sim_ms);
+    vehicle_step(&app->vstate, dt);
 }
 
 static bool obdsim_input(InputEvent* e, void* ctx) {
     ObdsimApp* app = ctx;
+    bool hold = e->type == InputTypePress || e->type == InputTypeRepeat;
+
     if(e->key == InputKeyBack && e->type == InputTypeShort) {
         view_dispatcher_stop(app->vd);
         return true;
     }
+
+    if(app->cur_view == 1) { // menu / quick settings
+        if(e->key == InputKeyUp && hold) {
+            if(app->time_mult_idx) app->time_mult_idx--;
+            return true;
+        }
+        if(e->key == InputKeyDown && hold) {
+            if(app->time_mult_idx + 1 < OBSDIM_MULT_COUNT) app->time_mult_idx++;
+            return true;
+        }
+        if(e->key == InputKeyOk && e->type == InputTypeShort) {
+            app->scenario = (ScenarioId)((app->scenario + 1) % SCEN_COUNT);
+            return true;
+        }
+        if(e->key == InputKeyOk && e->type == InputTypeLong) {
+            app->cur_view = 0;
+            view_dispatcher_switch_to_view(app->vd, 0);
+            return true;
+        }
+        return false;
+    }
+
+    // dashboard
     if(e->key == InputKeyOk && e->type == InputTypeShort) {
-        app->cur_view = app->cur_view ? 0 : 1;
-        view_dispatcher_switch_to_view(app->vd, app->cur_view);
+        app->vstate.engine_running = !app->vstate.engine_running;
+        return true;
+    }
+    if(e->key == InputKeyOk && e->type == InputTypeLong) {
+        app->cur_view = 1;
+        view_dispatcher_switch_to_view(app->vd, 1);
+        return true;
+    }
+    if(e->key == InputKeyUp && hold) {
+        if(app->vstate.accelerator_raw < 255) app->vstate.accelerator_raw += 10;
+        return true;
+    }
+    if(e->key == InputKeyDown && hold) {
+        if(app->vstate.accelerator_raw >= 10) app->vstate.accelerator_raw -= 10;
+        return true;
+    }
+    if((e->key == InputKeyLeft || e->key == InputKeyRight) && e->type == InputTypeShort) {
+        app->dash_page = (app->dash_page + 1) % 2;
         return true;
     }
     return false;
@@ -108,6 +152,7 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
 int32_t obdsim_app(void* p) {
     UNUSED(p);
     ObdsimApp* app = calloc(1, sizeof(ObdsimApp));
+    app->scenario = SCEN_MANUAL;
 
     obdsim_transport_init(&app->transport, 23);
     obdsim_transport_set_cmd_cb(&app->transport, on_cmd, app);

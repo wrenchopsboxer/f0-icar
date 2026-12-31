@@ -7,6 +7,7 @@
 #include "ble/ble_profile.h"
 #include "ble/ble_service.h"
 #include "ble/ble_transport.h"
+#include "simulation/scenarios.h"
 #include "simulation/vehicle.h"
 
 typedef struct {
@@ -27,9 +28,20 @@ typedef struct {
     FuriTimer* sim_timer;
     volatile bool running;
     uint8_t cur_view; // 0 = dashboard, 1 = menu
+    uint8_t dash_page; // dashboard page index
+    uint8_t time_mult_idx; // index into obdsim time multipliers
+    ScenarioId scenario; // active driving scenario
+    uint64_t sim_ms; // accumulated simulation time
 
     uint32_t req_count; // commands handled (for req/s)
     uint32_t sim_ticks; // 10 Hz sim ticks
 } ObdsimApp;
 
 int32_t obdsim_app(void* p);
+
+// Simulation time multipliers (affect vehicle sim time only).
+#define OBSDIM_MULT_COUNT 6
+static const uint16_t OBSDIM_MULTS[OBSDIM_MULT_COUNT] = {1, 2, 5, 10, 30, 60};
+static inline uint16_t obdsim_mult(uint8_t i) {
+    return OBSDIM_MULTS[i % OBSDIM_MULT_COUNT];
+}

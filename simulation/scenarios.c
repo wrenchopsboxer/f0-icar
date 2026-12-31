@@ -6,6 +6,24 @@ void scenario_set_config(const ScenarioConfig* cfg) {
     if(cfg) scfg = *cfg;
 }
 
+const char* scenario_name(ScenarioId id) {
+    switch(id) {
+        case SCEN_IGNITION_OFF: return "ignition off";
+        case SCEN_IGNITION_ON: return "ignition on";
+        case SCEN_COLD_START: return "cold start";
+        case SCEN_WARM_IDLE: return "warm idle";
+        case SCEN_CITY: return "city";
+        case SCEN_HIGHWAY: return "highway";
+        case SCEN_FULL_ACC: return "full acc";
+        case SCEN_MOUNTAIN: return "mountain";
+        case SCEN_ENGINE_OVERHEAT: return "eng overheat";
+        case SCEN_CVT_OVERHEAT: return "cvt overheat";
+        case SCEN_CHARGING_FAIL: return "chg fail";
+        case SCEN_MANUAL: return "manual";
+        default: return "?";
+    }
+}
+
 // Accelerator value that yields a target speed of kmh (vehicle_step maps
 // accelerator 0..255 to 0..120 km/h).
 static uint8_t accel_for(uint8_t kmh) {
@@ -100,5 +118,8 @@ void scenario_apply(VehicleState* st, ScenarioId id, uint32_t t_ms) {
             st->charge_mv = 11000;
             st->voltage_mv = 11000;
             break;
+        case SCEN_MANUAL:
+        default:
+            break; // manual accelerator; leave state to the controls
     }
 }
