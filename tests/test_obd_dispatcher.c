@@ -12,6 +12,7 @@ int test_obd_dispatcher(void) {
     VehicleState st;
     memset(&st, 0, sizeof(st));
     st.rpm = 800;
+    st.ignition_on = true;
     Elm327Config cfg;
     elm327_set_defaults(&cfg);
     cfg.echo = false;

@@ -18,3 +18,10 @@ typedef struct {
 // ASCII response into out. Returns false when the request is filtered out or
 // not answered (e.g. functional addressing of an unsupported mode).
 bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t cap);
+
+// Configurable ECU ids. Defaults: functional 0x7DF, physical 7E0/7E8/7E1/7E9.
+typedef struct {
+    uint16_t functional;
+    uint16_t physical[5];
+} ObdEcuConfig;
+void obd_set_ecu_config(const ObdEcuConfig* cfg);

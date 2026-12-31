@@ -7,6 +7,24 @@
 
 static const char HEX[] = "0123456789ABCDEF";
 
+static ObdEcuConfig ecu_cfg = {
+    .functional = 0x7DF,
+    .physical = {0x7E0, 0x7E8, 0x7E1, 0x7E9, 0},
+};
+
+void obd_set_ecu_config(const ObdEcuConfig* cfg) {
+    if(cfg) {
+        ecu_cfg = *cfg;
+    } else {
+        ecu_cfg.functional = 0x7DF;
+        ecu_cfg.physical[0] = 0x7E0;
+        ecu_cfg.physical[1] = 0x7E8;
+        ecu_cfg.physical[2] = 0x7E1;
+        ecu_cfg.physical[3] = 0x7E9;
+        ecu_cfg.physical[4] = 0;
+    }
+}
+
 static size_t app(char* out, size_t len, size_t cap, const char* s) {
     size_t n = strlen(s);
     if(len + n >= cap) n = cap - 1 - len;
@@ -48,11 +66,28 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
     // ATCRA receive filter: drop requests whose id has bits outside the mask.
     if(cfg && (req->rx_id & ~cfg->rx_filter) != 0) return false;
 
+    // ECU addressing: only known functional or physical ids are answered.
+    bool functional = req->functional || req->rx_id == ecu_cfg.functional;
+    bool known = functional;
+    for(int i = 0; i < 5; i++) {
+        if(ecu_cfg.physical[i] && req->rx_id == ecu_cfg.physical[i]) known = true;
+    }
+    if(!known) return false;
+
     // Functional addressing only answers modes the adapter supports.
-    if(req->functional && req->mode != 0x01) return false;
+    if(functional && req->mode != 0x01) return false;
 
     size_t len = 0;
     out[0] = 0;
+
+    // Ignition off / ECU unavailable.
+    const VehicleState* v = vstate;
+    if(v && !v->ignition_on) {
+        len += app(out, len, cap, "NO DATA");
+        if(cfg && cfg->linefeed_crlf) len += app(out, len, cap, "\r\n");
+        else len += app(out, len, cap, "\n");
+        return true;
+    }
 
     if(req->mode == 0x01) {
         uint8_t data[8];
