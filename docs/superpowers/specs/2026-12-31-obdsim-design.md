@@ -138,6 +138,26 @@ profile swap, portable core under the same tree.**
 - UI view structure within the menu list and 128x64 budget.
 - Commit granularity (frequent, per task).
 
+## Builder-check resolutions (2026-12-31)
+
+- **Trip recording:** replay is **consume-only**. The app reads CSV from
+  microSD; it does not write recordings. `example_drive.csv` ships
+  in-repo and is copied to the device on first launch. (Spec §13 defines
+  a reader and a sample, never a writer.) Recorded as a possible future
+  add, not in scope.
+- **subaru_extended.conf seed:** hand-curate a small set of verified
+  Mode-22 PIDs from the cp1 RE docs (`SUBARU_CAN_REV_BIBLE.md`,
+  `THINKSCAN_RE_2026-12-21.md`), clearly marked as seed data. No binary
+  DB decoder is built. The file stays optional.
+- **Hardware availability (assumed yes):** Greg owns a Flipper on
+  Unleashed, so hardware PoC checks interleave after each BLE increment.
+  Fallback if he cannot iterate: Phase 2 proceeds on the documented
+  assumptions and hardware validation becomes a deferred checklist.
+- **ESP32 E2E (assumed available):** `tools/ble_test.py` is the
+  automated harness; a manual ESP32 run is a planned validation task.
+  If unavailable, E2E is instructions-only and provisional UUIDs stay
+  unverified until `inspect_adapter.py` runs on the physical adapter.
+
 ## Risks
 
 - Advertising-restart and MTU/fragmentation behaviour unverified until
