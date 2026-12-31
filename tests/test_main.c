@@ -15,6 +15,7 @@ extern int test_scenarios(void);
 extern int test_faults(void);
 extern int test_commlog(void);
 extern int test_config(void);
+extern int test_replay(void);
 
 int main(void) {
     int r = 0;
@@ -33,6 +34,7 @@ int main(void) {
     r |= test_faults();
     r |= test_commlog();
     r |= test_config();
+    r |= test_replay();
     if(r == 0) printf("all tests passed\n");
     return r ? 1 : 0;
 }
