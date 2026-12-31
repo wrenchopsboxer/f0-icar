@@ -8,6 +8,8 @@ PORTABLE := $(wildcard elm327/*.c obd/*.c simulation/*.c)
 PORTABLE += ble/ble_transport.c
 # commlog.c is a portable ring buffer + stats (no Flipper headers).
 PORTABLE += commlog.c
+# storage config/profiles are portable text-based (no Flipper headers).
+PORTABLE += storage/configuration.c storage/profiles.c
 TESTS := $(wildcard tests/test_*.c)
 
 BUILD := build

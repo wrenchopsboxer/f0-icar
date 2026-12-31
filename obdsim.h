@@ -8,6 +8,7 @@
 #include "ble/ble_service.h"
 #include "ble/ble_transport.h"
 #include "commlog.h"
+#include "storage/configuration.h"
 #include "simulation/scenarios.h"
 #include "simulation/vehicle.h"
 
@@ -25,6 +26,7 @@ typedef struct {
     ObdsimTransport transport;
     VehicleState vstate;
     CommLog comm;
+    ObdsimConfig cfg;
 
     FuriThread* worker;
     FuriMessageQueue* rxq;

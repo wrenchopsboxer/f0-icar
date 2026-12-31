@@ -172,11 +172,13 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
 int32_t obdsim_app(void* p) {
     UNUSED(p);
     ObdsimApp* app = calloc(1, sizeof(ObdsimApp));
-    app->scenario = SCEN_MANUAL;
+    obd_config_load(&app->cfg, OBSDIM_CFG_PATH);
+    app->scenario = app->cfg.scenario;
+    app->time_mult_idx = app->cfg.time_mult_idx;
 
     obdsim_transport_init(&app->transport, 23);
     obdsim_transport_set_cmd_cb(&app->transport, on_cmd, app);
-    vehicle_init(&app->vstate, &(VehicleConfig){.seed = 1});
+    vehicle_init(&app->vstate, &(VehicleConfig){.seed = app->cfg.seed});
     commlog_init(&app->comm);
 
     app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
@@ -239,6 +241,9 @@ int32_t obdsim_app(void* p) {
     furi_record_close(RECORD_GUI);
     bt_profile_restore_default(app->bt);
     furi_record_close(RECORD_BT);
+    app->cfg.scenario = app->scenario;
+    app->cfg.time_mult_idx = app->time_mult_idx;
+    obd_config_save(&app->cfg, OBSDIM_CFG_PATH);
     free(app);
     return 0;
 }

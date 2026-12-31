@@ -14,6 +14,7 @@ extern int test_vehicle_dynamic(void);
 extern int test_scenarios(void);
 extern int test_faults(void);
 extern int test_commlog(void);
+extern int test_config(void);
 
 int main(void) {
     int r = 0;
@@ -31,6 +32,7 @@ int main(void) {
     r |= test_scenarios();
     r |= test_faults();
     r |= test_commlog();
+    r |= test_config();
     if(r == 0) printf("all tests passed\n");
     return r ? 1 : 0;
 }
