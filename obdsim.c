@@ -14,6 +14,7 @@
 #include "elm327/elm327.h"
 #include "elm327/elm327_commands.h"
 #include "obd/obd_dispatcher.h"
+#include "ui/communication_log.h"
 #include "ui/dashboard.h"
 #include "ui/menu.h"
 
@@ -35,6 +36,9 @@ static void flush_tx(ObdsimApp* app) {
 static void on_cmd(const char* cmd, void* ctx) {
     ObdsimApp* app = ctx;
     app->req_count++;
+    commlog_req(&app->comm, (uint32_t)app->sim_ms);
+    commlog_add(&app->comm, (uint32_t)app->sim_ms, false, (const uint8_t*)cmd, strlen(cmd));
+    app->comm.rx_count++;
     char out[256];
 
     if(strncmp(cmd, "AT", 2) == 0) {
@@ -62,7 +66,11 @@ static void on_cmd(const char* cmd, void* ctx) {
             snprintf(out, sizeof(out), "?");
         }
     }
-    if(out[0]) obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out));
+    if(out[0]) {
+        obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out));
+        commlog_add(&app->comm, (uint32_t)app->sim_ms, true, (const uint8_t*)out, strlen(out));
+        app->comm.tx_count++;
+    }
 }
 
 static int32_t worker(void* ctx) {
@@ -99,9 +107,16 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
     bool hold = e->type == InputTypePress || e->type == InputTypeRepeat;
 
     if(e->key == InputKeyBack && e->type == InputTypeShort) {
+        if(app->cur_view == 2) { // comm log -> dashboard
+            app->cur_view = 0;
+            view_dispatcher_switch_to_view(app->vd, 0);
+            return true;
+        }
         view_dispatcher_stop(app->vd);
         return true;
     }
+
+    if(app->cur_view == 2) return false; // comm log: Back handled above
 
     if(app->cur_view == 1) { // menu / quick settings
         if(e->key == InputKeyUp && hold) {
@@ -119,6 +134,11 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
         if(e->key == InputKeyOk && e->type == InputTypeLong) {
             app->cur_view = 0;
             view_dispatcher_switch_to_view(app->vd, 0);
+            return true;
+        }
+        if(e->key == InputKeyRight && e->type == InputTypeShort) {
+            app->cur_view = 2;
+            view_dispatcher_switch_to_view(app->vd, 2);
             return true;
         }
         return false;
@@ -157,6 +177,7 @@ int32_t obdsim_app(void* p) {
     obdsim_transport_init(&app->transport, 23);
     obdsim_transport_set_cmd_cb(&app->transport, on_cmd, app);
     vehicle_init(&app->vstate, &(VehicleConfig){.seed = 1});
+    commlog_init(&app->comm);
 
     app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
     app->worker = furi_thread_alloc();
@@ -183,12 +204,16 @@ int32_t obdsim_app(void* p) {
     app->vd = view_dispatcher_alloc();
     app->dashboard = dashboard_alloc();
     app->menu = menu_alloc();
+    app->commlog = communication_log_alloc();
     view_set_context(app->dashboard, app);
     view_set_context(app->menu, app);
+    view_set_context(app->commlog, app);
     view_set_input_callback(app->dashboard, obdsim_input);
     view_set_input_callback(app->menu, obdsim_input);
+    view_set_input_callback(app->commlog, obdsim_input);
     view_dispatcher_add_view(app->vd, 0, app->dashboard);
     view_dispatcher_add_view(app->vd, 1, app->menu);
+    view_dispatcher_add_view(app->vd, 2, app->commlog);
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, 0);
     view_dispatcher_run(app->vd);
@@ -206,8 +231,10 @@ int32_t obdsim_app(void* p) {
     obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
     view_dispatcher_remove_view(app->vd, 0);
     view_dispatcher_remove_view(app->vd, 1);
+    view_dispatcher_remove_view(app->vd, 2);
     view_free(app->dashboard);
     view_free(app->menu);
+    view_free(app->commlog);
     view_dispatcher_free(app->vd);
     furi_record_close(RECORD_GUI);
     bt_profile_restore_default(app->bt);

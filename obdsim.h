@@ -7,6 +7,7 @@
 #include "ble/ble_profile.h"
 #include "ble/ble_service.h"
 #include "ble/ble_transport.h"
+#include "commlog.h"
 #include "simulation/scenarios.h"
 #include "simulation/vehicle.h"
 
@@ -15,6 +16,7 @@ typedef struct {
     ViewDispatcher* vd;
     View* dashboard;
     View* menu;
+    View* commlog;
 
     Bt* bt;
     FuriHalBleProfileBase* profile;
@@ -22,6 +24,7 @@ typedef struct {
 
     ObdsimTransport transport;
     VehicleState vstate;
+    CommLog comm;
 
     FuriThread* worker;
     FuriMessageQueue* rxq;

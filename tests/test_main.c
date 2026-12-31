@@ -13,6 +13,7 @@ extern int test_ble_transport(void);
 extern int test_vehicle_dynamic(void);
 extern int test_scenarios(void);
 extern int test_faults(void);
+extern int test_commlog(void);
 
 int main(void) {
     int r = 0;
@@ -29,6 +30,7 @@ int main(void) {
     r |= test_vehicle_dynamic();
     r |= test_scenarios();
     r |= test_faults();
+    r |= test_commlog();
     if(r == 0) printf("all tests passed\n");
     return r ? 1 : 0;
 }

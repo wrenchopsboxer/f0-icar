@@ -6,6 +6,8 @@ INC := -I.
 PORTABLE := $(wildcard elm327/*.c obd/*.c simulation/*.c)
 # ble_transport.c is portable (no Flipper headers); the rest of ble/ is not.
 PORTABLE += ble/ble_transport.c
+# commlog.c is a portable ring buffer + stats (no Flipper headers).
+PORTABLE += commlog.c
 TESTS := $(wildcard tests/test_*.c)
 
 BUILD := build
