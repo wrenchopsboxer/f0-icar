@@ -45,6 +45,18 @@ struct ObdsimSvc {
 static ObdsimSvc obdsim_svc_instance;
 static const uint8_t obdsim_rx_seed[8] = {0};
 
+// CCCD so a central can subscribe to the notify characteristic; without it
+// ble_gatt_characteristic_init adds no descriptor and subscription never fires.
+static BleGattCharacteristicDescriptorParams obdsim_cccd = {
+    .uuid.Char_UUID_16 = CHAR_CLIENT_CONFIG_DESC_UUID,
+    .uuid_type = UUID_TYPE_16,
+    .max_length = 2,
+    .security_permissions = ATTR_PERMISSION_NONE,
+    .access_permissions = ATTR_PERMISSION_NONE,
+    .gatt_evt_mask = GATT_NOTIFY_ATTRIBUTE_WRITE,
+    .is_variable = 0,
+};
+
 // Mutable so obdsim_svc_start can apply configured UUIDs.
 static BleGattCharacteristicParams obdsim_chars[2] = {
     [0] = {.name = "Write",
@@ -58,7 +70,7 @@ static BleGattCharacteristicParams obdsim_chars[2] = {
            .security_permissions = ATTR_PERMISSION_NONE,
            .gatt_evt_mask = GATT_NOTIFY_ATTRIBUTE_WRITE},
     [1] = {.name = "Notify",
-           .descriptor_params = NULL,
+           .descriptor_params = &obdsim_cccd,
            .data.fixed = {.ptr = obdsim_svc_instance.notify_buf, .length = OBD_SIM_NOTIFY_BUF},
            .uuid.Char_UUID_16 = 0xFFF1,
            .data_prop_type = FlipperGattCharacteristicDataFixed,

@@ -22,8 +22,8 @@
 
 #define TAG "Obdsim"
 
-#define OBSDIM_EXT_PATH "/ext/apps/obdsim/storage/pids/subaru_extended.conf"
-#define OBSDIM_REPLAY_PATH "/ext/apps/obdsim/storage/recordings/example_drive.csv"
+#define OBSDIM_EXT_PATH APP_ASSETS_PATH("storage/pids/subaru_extended.conf")
+#define OBSDIM_REPLAY_PATH APP_ASSETS_PATH("storage/recordings/example_drive.csv")
 
 typedef struct {
     uint16_t len;
@@ -230,6 +230,13 @@ static void faults_toggle(ObdsimApp* app) {
 static void replay_toggle(ObdsimApp* app) {
     if(app->replay_on) {
         app->replay_on = false;
+        if(app->replay.ctx) {
+            ReplayFile* rf = app->replay.ctx;
+            storage_file_close(rf->f);
+            storage_file_free(rf->f);
+            free(rf);
+            app->replay.ctx = NULL;
+        }
         return;
     }
     ReplayFile* rf = calloc(1, sizeof(ReplayFile));

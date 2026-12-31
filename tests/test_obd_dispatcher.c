@@ -79,7 +79,7 @@ int test_obd_dispatcher(void) {
     r.rid = 61858;
     r.pid = 0;
     assert(obd_dispatch(&r, &st, out, sizeof(out)));
-    assert(has(out, "62 F1 A2"));
+    assert(has(out, "62 F1 A2 00 5A")); // 90 = 0x005A
     // Unknown RID -> NO DATA
     r.rid = 0x1234;
     assert(obd_dispatch(&r, &st, out, sizeof(out)));
