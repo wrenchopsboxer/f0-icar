@@ -30,6 +30,7 @@ typedef struct {
     uint8_t fuel_trim_b1_lt;   // long term fuel trim B1
     uint8_t fuel_trim_b2_lt;   // long term fuel trim B2
     uint16_t run_time_s;       // engine run time, s
+    uint32_t run_time_ms;      // engine run time accumulator, ms
     uint16_t distance_km;      // distance since codes cleared
     uint16_t clean_distance_km; // distance since DTC cleared
     uint8_t trans_position;    // transmission position (0=P,1=R,2=N,3=D)
@@ -45,6 +46,7 @@ typedef struct {
     uint16_t monitor_status;   // MIL / readiness bits
     uint8_t fuel_system;       // fuel system status
     uint8_t fuel_type;         // fuel type code
+    uint32_t rng;              // deterministic sensor-noise PRNG state
 } VehicleState;
 
 // Optional configuration for vehicle_init (seed drives future sensor noise).
@@ -53,3 +55,5 @@ typedef struct {
 } VehicleConfig;
 
 void vehicle_init(VehicleState* st, const VehicleConfig* cfg);
+// Advance the simulation by dt_ms milliseconds (correlated sensors, §8).
+void vehicle_step(VehicleState* st, uint32_t dt_ms);

@@ -35,7 +35,7 @@ int test_ble_transport(void) {
 
     // unsubscribed notify suppressed
     obdsim_transport_set_subscribed(&t, false);
-    const uint8_t big[50];
+    const uint8_t big[50] = {0};
     assert(!obdsim_transport_notify(&t, big, sizeof(big)));
     assert(obdsim_transport_tx_count(&t) == 0);
 

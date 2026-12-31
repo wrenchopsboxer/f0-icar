@@ -2,9 +2,13 @@
 
 #include <string.h>
 
+#include "engine.h"
+#include "thermal.h"
+#include "transmission.h"
+
 void vehicle_init(VehicleState* st, const VehicleConfig* cfg) {
-    (void)cfg; // seed reserved for future deterministic sensor noise
     memset(st, 0, sizeof(*st));
+    st->rng = cfg && cfg->seed ? cfg->seed : 0x1234567u;
 
     // Warm idle: engine at operating temperature, stationary, low load.
     st->ignition_on = true;
@@ -31,6 +35,7 @@ void vehicle_init(VehicleState* st, const VehicleConfig* cfg) {
     st->fuel_trim_b1_lt = 128;
     st->fuel_trim_b2_lt = 128;
     st->run_time_s = 600;
+    st->run_time_ms = 600000;
     st->distance_km = 12000;
     st->clean_distance_km = 12000;
     st->trans_position = 0; // Park
@@ -45,4 +50,21 @@ void vehicle_init(VehicleState* st, const VehicleConfig* cfg) {
     st->monitor_status = 0;
     st->fuel_system = 1; // closed loop
     st->fuel_type = 0;
+}
+
+void vehicle_step(VehicleState* st, uint32_t dt_ms) {
+    thermal_step(st, dt_ms);
+    engine_step(st, dt_ms);
+    transmission_step(st, dt_ms);
+
+    // Speed ramps gradually toward an accelerator-derived target.
+    int target = st->accelerator_raw * 120 / 255;
+    int max_step = 20 * (int)dt_ms / 1000; // 20 km/h per second
+    if(max_step < 1 && dt_ms > 0) max_step = 1;
+    int ds = target - st->speed_kmh;
+    if(ds > 0) {
+        st->speed_kmh += (uint8_t)(ds < max_step ? ds : max_step);
+    } else if(ds < 0) {
+        st->speed_kmh -= (uint8_t)(-ds < max_step ? -ds : max_step);
+    }
 }

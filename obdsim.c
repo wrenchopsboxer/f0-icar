@@ -88,7 +88,7 @@ static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
 static void sim_cb(void* ctx) {
     ObdsimApp* app = ctx;
     app->sim_ticks++;
-    // vehicle_step(&app->vstate, 0.1f); // wired in T12
+    vehicle_step(&app->vstate, 100); // 10 Hz
 }
 
 static bool obdsim_input(InputEvent* e, void* ctx) {
