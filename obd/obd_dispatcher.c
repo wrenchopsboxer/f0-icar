@@ -1,0 +1,90 @@
+#include "obd_dispatcher.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "obd_pids.h"
+
+static const char HEX[] = "0123456789ABCDEF";
+
+static size_t app(char* out, size_t len, size_t cap, const char* s) {
+    size_t n = strlen(s);
+    if(len + n >= cap) n = cap - 1 - len;
+    memcpy(out + len, s, n);
+    len += n;
+    out[len] = 0;
+    return n;
+}
+
+static size_t hex2(char* out, size_t len, size_t cap, uint8_t v) {
+    if(len + 2 >= cap) {
+        out[len] = 0;
+        return 0;
+    }
+    out[len] = HEX[v >> 4];
+    out[len + 1] = HEX[v & 15];
+    len += 2;
+    out[len] = 0;
+    return 2;
+}
+
+static size_t hex3(char* out, size_t len, size_t cap, uint16_t v) {
+    if(len + 3 >= cap) {
+        out[len] = 0;
+        return 0;
+    }
+    out[len] = HEX[(v >> 8) & 15];
+    out[len + 1] = HEX[(v >> 4) & 15];
+    out[len + 2] = HEX[v & 15];
+    len += 3;
+    out[len] = 0;
+    return 3;
+}
+
+bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t cap) {
+    if(cap == 0) return false;
+    const Elm327Config* cfg = req->cfg;
+
+    // ATCRA receive filter: drop requests whose id has bits outside the mask.
+    if(cfg && (req->rx_id & ~cfg->rx_filter) != 0) return false;
+
+    // Functional addressing only answers modes the adapter supports.
+    if(req->functional && req->mode != 0x01) return false;
+
+    size_t len = 0;
+    out[0] = 0;
+
+    if(req->mode == 0x01) {
+        uint8_t data[8];
+        uint8_t dlen = 0;
+        bool ok = obd_pid_encode(req->pid, vstate, data, &dlen);
+
+        if(cfg && cfg->headers) {
+            len += hex3(out, len, cap, req->rx_id);
+            len += app(out, len, cap, " ");
+        }
+
+        if(ok) {
+            uint8_t resp[10];
+            size_t rn = 0;
+            resp[rn++] = 0x41;
+            resp[rn++] = req->pid;
+            for(uint8_t i = 0; i < dlen; i++) resp[rn++] = data[i];
+            for(size_t i = 0; i < rn; i++) {
+                len += hex2(out, len, cap, resp[i]);
+                if(cfg && cfg->spaces && i + 1 < rn) len += app(out, len, cap, " ");
+            }
+        } else {
+            len += app(out, len, cap, "NO DATA");
+        }
+    } else {
+        len += app(out, len, cap, "NO DATA");
+    }
+
+    if(cfg && cfg->linefeed_crlf) {
+        len += app(out, len, cap, "\r\n");
+    } else {
+        len += app(out, len, cap, "\n");
+    }
+    return true;
+}
