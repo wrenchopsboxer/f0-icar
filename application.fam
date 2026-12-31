@@ -1,0 +1,12 @@
+App(
+    appid="obdsim",
+    name="OBDsim",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="obdsim_app",
+    requires=["gui", "bt"],
+    stack_size=4 * 1024,
+    fap_category="Bluetooth",
+    fap_author="WrenchOpsBoxer",
+    fap_version="0.1",
+    fap_description="Emulate a Vgate iCar Pro 2S BLE OBD-II adapter with a virtual Subaru Outback.",
+)
