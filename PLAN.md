@@ -3,6 +3,10 @@
 Plan: `docs/superpowers/plans/2026-12-31-obdsim-plan.md`
 Spec: `docs/superpowers/specs/2026-12-31-obdsim-design.md` + `-requirements.md`
 
+Status: all 23 tasks implemented and committed on `feat/obdsim`; native suite
+green under ASan/UBSan; final FAP built (API 88.39, target 7). Hardware items
+below remain pending until run on a physical Flipper.
+
 ## Phase 1 — Foundation and feasibility
 1. Install uFBT; scaffold FAP (application.fam, obdsim.c, LICENSE, README). [T1]
 2. Native CMake/CTest harness + obdsim-cli. [T2]
