@@ -51,3 +51,5 @@ void obdsim_transport_disconnect(ObdsimTransport* t);
 
 size_t obdsim_transport_tx_count(const ObdsimTransport* t);
 bool obdsim_transport_tx_peek(const ObdsimTransport* t, size_t i, const uint8_t** out, uint8_t* len);
+// Remove and return the head tx chunk. Returns false when empty.
+bool obdsim_transport_tx_pop(ObdsimTransport* t, const uint8_t** out, uint8_t* len);

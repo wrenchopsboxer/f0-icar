@@ -66,3 +66,11 @@ bool obdsim_transport_tx_peek(
     *len = t->tx_len[idx];
     return true;
 }
+
+bool obdsim_transport_tx_pop(ObdsimTransport* t, const uint8_t** out, uint8_t* len) {
+    if(obdsim_transport_tx_count(t) == 0) return false;
+    *out = t->tx[t->tx_tail];
+    *len = t->tx_len[t->tx_tail];
+    t->tx_tail = (uint8_t)((t->tx_tail + 1) % OBSDIM_TX_QUEUE);
+    return true;
+}

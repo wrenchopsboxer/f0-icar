@@ -6,51 +6,89 @@
 #include <gui/view.h>
 #include <gui/view_dispatcher.h>
 #include <input/input.h>
-#include <bt/bt_service/bt.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include "ble/ble_profile.h"
 #include "ble/ble_service.h"
+#include "elm327/elm327.h"
+#include "elm327/elm327_commands.h"
+#include "obd/obd_dispatcher.h"
+#include "ui/dashboard.h"
+#include "ui/menu.h"
 
 #define TAG "Obdsim"
 
 typedef struct {
-    Gui* gui;
-    ViewDispatcher* vd;
-    View* view;
-    Bt* bt;
-    FuriHalBleProfileBase* profile;
-    ObdsimSvc* svc;
-    char rxline[128];
-    uint16_t rxlen;
-} ObdsimApp;
+    uint16_t len;
+    uint8_t data[64];
+} RxBuf;
 
-static bool has_sub_ci(const char* hay, const char* needle) {
-    size_t hn = strlen(hay), nn = strlen(needle);
-    if(nn > hn) return false;
-    for(size_t i = 0; i + nn <= hn; i++) {
-        size_t j;
-        for(j = 0; j < nn; j++) {
-            char a = hay[i + j], b = needle[j];
-            if(a >= 'A' && a <= 'Z') a += 32;
-            if(b >= 'A' && b <= 'Z') b += 32;
-            if(a != b) break;
-        }
-        if(j == nn) return true;
+static void flush_tx(ObdsimApp* app) {
+    const uint8_t* p;
+    uint8_t l;
+    while(obdsim_transport_tx_pop(&app->transport, &p, &l)) {
+        obdsim_svc_notify(app->svc, p, l);
     }
-    return false;
 }
 
-static void obdsim_draw(Canvas* c, void* ctx) {
+static void on_cmd(const char* cmd, void* ctx) {
     ObdsimApp* app = ctx;
-    canvas_clear(c);
-    canvas_set_font(c, FontPrimary);
-    canvas_draw_str(c, 2, 9, "OBDsim");
-    canvas_set_font(c, FontSecondary);
-    canvas_draw_str(c, 2, 22, "IOS-Vlink  svc FFF0");
-    canvas_draw_str(
-        c, 2, 34, obdsim_svc_is_subscribed(app->svc) ? "client: subscribed" : "client: waiting");
-    canvas_draw_str(c, 2, 46, "ATZ / ATI -> notify");
+    app->req_count++;
+    char out[256];
+
+    if(strncmp(cmd, "AT", 2) == 0) {
+        elm327_handle_at(&app->transport.elm, cmd, out, sizeof(out));
+    } else {
+        size_t n = strlen(cmd);
+        bool is_obd = n == 4;
+        if(is_obd) {
+            for(size_t i = 0; i < n; i++) {
+                char c = cmd[i];
+                if(!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'))) is_obd = false;
+            }
+        }
+        if(is_obd) {
+            unsigned m = strtoul(cmd, NULL, 16);
+            ObdRequest r = {
+                .mode = (uint8_t)((m >> 8) & 0xFF),
+                .pid = (uint8_t)(m & 0xFF),
+                .rx_id = 0x7E8,
+                .functional = false,
+                .cfg = &app->transport.elm.cfg,
+            };
+            if(!obd_dispatch(&r, &app->vstate, out, sizeof(out))) out[0] = 0;
+        } else {
+            snprintf(out, sizeof(out), "?");
+        }
+    }
+    if(out[0]) obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out));
+}
+
+static int32_t worker(void* ctx) {
+    ObdsimApp* app = ctx;
+    while(app->running) {
+        RxBuf* b;
+        furi_message_queue_get(app->rxq, (void**)&b, FuriWaitForever);
+        obdsim_transport_rx(&app->transport, b->data, b->len);
+        flush_tx(app);
+        free(b);
+    }
+    return 0;
+}
+
+static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
+    ObdsimApp* app = ctx;
+    RxBuf* b = malloc(sizeof(RxBuf));
+    b->len = n > sizeof(b->data) ? sizeof(b->data) : n;
+    memcpy(b->data, d, b->len);
+    furi_message_queue_put(app->rxq, b, FuriWaitForever);
+}
+
+static void sim_cb(void* ctx) {
+    ObdsimApp* app = ctx;
+    app->sim_ticks++;
+    // vehicle_step(&app->vstate, 0.1f); // wired in T12
 }
 
 static bool obdsim_input(InputEvent* e, void* ctx) {
@@ -59,58 +97,72 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
         view_dispatcher_stop(app->vd);
         return true;
     }
-    return false;
-}
-
-static void obdsim_rx(const uint8_t* d, uint16_t n, void* ctx) {
-    ObdsimApp* app = ctx;
-    for(uint16_t i = 0; i < n; i++) {
-        if(d[i] == '\r' || d[i] == '\n') {
-            app->rxline[app->rxlen] = 0;
-            if(has_sub_ci(app->rxline, "ATI") || has_sub_ci(app->rxline, "ATZ")) {
-                const char* r = "ELM327 v2.3\r\n>";
-                obdsim_svc_notify(app->svc, (const uint8_t*)r, strlen(r));
-            }
-            app->rxlen = 0;
-        } else if(app->rxlen < sizeof(app->rxline) - 1) {
-            app->rxline[app->rxlen++] = (char)d[i];
-        }
+    if(e->key == InputKeyOk && e->type == InputTypeShort) {
+        app->cur_view = app->cur_view ? 0 : 1;
+        view_dispatcher_switch_to_view(app->vd, app->cur_view);
+        return true;
     }
+    return false;
 }
 
 int32_t obdsim_app(void* p) {
     UNUSED(p);
     ObdsimApp* app = calloc(1, sizeof(ObdsimApp));
 
+    obdsim_transport_init(&app->transport, 23);
+    obdsim_transport_set_cmd_cb(&app->transport, on_cmd, app);
+    vehicle_init(&app->vstate, &(VehicleConfig){.seed = 1});
+
+    app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
+    app->worker = furi_thread_alloc();
+    furi_thread_set_name(app->worker, "ObdsimWorker");
+    furi_thread_set_callback(app->worker, worker);
+    furi_thread_set_context(app->worker, app);
+    app->running = true;
+    furi_thread_start(app->worker);
+
+    app->sim_timer = furi_timer_alloc(sim_cb, FuriTimerTypePeriodic, app);
+    furi_timer_start(app->sim_timer, furi_ms_to_ticks(100));
+
+    // BLE
     app->bt = furi_record_open(RECORD_BT);
     bt_disconnect(app->bt);
     furi_delay_ms(200);
     app->profile = bt_profile_start(app->bt, obdsim_profile, NULL);
-    if(!app->profile) {
-        FURI_LOG_E(TAG, "profile start failed");
-        bt_profile_restore_default(app->bt);
-        furi_record_close(RECORD_BT);
-        free(app);
-        return -1;
-    }
     app->svc = obdsim_profile_get_svc(app->profile);
-    obdsim_svc_set_rx_cb(app->svc, obdsim_rx, app);
+    obdsim_svc_set_rx_cb(app->svc, ble_rx, app);
     furi_hal_bt_start_advertising();
 
+    // GUI
     app->gui = furi_record_open(RECORD_GUI);
     app->vd = view_dispatcher_alloc();
-    app->view = view_alloc();
-    view_set_draw_callback(app->view, obdsim_draw);
-    view_set_input_callback(app->view, obdsim_input);
-    view_set_context(app->view, app);
-    view_dispatcher_add_view(app->vd, 0, app->view);
+    app->dashboard = dashboard_alloc();
+    app->menu = menu_alloc();
+    view_set_context(app->dashboard, app);
+    view_set_context(app->menu, app);
+    view_set_input_callback(app->dashboard, obdsim_input);
+    view_set_input_callback(app->menu, obdsim_input);
+    view_dispatcher_add_view(app->vd, 0, app->dashboard);
+    view_dispatcher_add_view(app->vd, 1, app->menu);
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, 0);
     view_dispatcher_run(app->vd);
 
+    // teardown
+    app->running = false;
+    RxBuf* wake = calloc(1, sizeof(RxBuf));
+    furi_message_queue_put(app->rxq, wake, FuriWaitForever);
+    furi_thread_join(app->worker);
+    furi_thread_free(app->worker);
+    furi_timer_stop(app->sim_timer);
+    furi_timer_free(app->sim_timer);
+    furi_message_queue_free(app->rxq);
+
     obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
     view_dispatcher_remove_view(app->vd, 0);
-    view_free(app->view);
+    view_dispatcher_remove_view(app->vd, 1);
+    view_free(app->dashboard);
+    view_free(app->menu);
     view_dispatcher_free(app->vd);
     furi_record_close(RECORD_GUI);
     bt_profile_restore_default(app->bt);
