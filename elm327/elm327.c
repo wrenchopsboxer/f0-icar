@@ -2,17 +2,28 @@
 
 #include <string.h>
 
+void elm327_set_defaults(Elm327Config* cfg) {
+    cfg->echo = true;
+    cfg->headers = false; // sim keeps AT responses clean; ATH1 opts in
+    cfg->spaces = true;
+    cfg->linefeed_crlf = true;
+    cfg->prompt = '>';
+    cfg->timeout_ms = 500;
+    strcpy(cfg->id_string, "ELM327 v2.3");
+    cfg->protocol = 6;
+    cfg->auto_protocol = 6;
+    strcpy(cfg->can_header, "7DF");
+    cfg->rx_filter = 0x1FFFFFFFu;
+    cfg->can_filter = 0;
+    cfg->adaptive = 1;
+    cfg->caf = 0;
+}
+
 void elm327_init(Elm327Session* s, const Elm327Config* cfg) {
     memset(s, 0, sizeof(*s));
     if(cfg) {
         s->cfg = *cfg;
     } else {
-        s->cfg.echo = true;
-        s->cfg.headers = true;
-        s->cfg.spaces = true;
-        s->cfg.linefeed_crlf = true;
-        s->cfg.prompt = '>';
-        s->cfg.timeout_ms = 500;
-        strcpy(s->cfg.id_string, "ELM327 v2.3");
+        elm327_set_defaults(&s->cfg);
     }
 }

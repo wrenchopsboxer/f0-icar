@@ -14,6 +14,13 @@ typedef struct {
     char prompt;
     char id_string[32];
     uint16_t timeout_ms;
+    uint8_t protocol;      // selected protocol id (default 6 = ISO 15765-4 CAN)
+    uint8_t auto_protocol; // ATTP auto protocol
+    char can_header[8];    // ATSH transmit header (hex)
+    uint32_t rx_filter;    // ATCRA receive mask
+    uint8_t can_filter;    // ATCFC CAN filter control
+    uint8_t adaptive;      // ATAT adaptive timing
+    uint8_t caf;           // ATCAF CAN-AF filter
 } Elm327Config;
 
 typedef struct Elm327Session {
@@ -27,3 +34,4 @@ typedef struct Elm327Session {
 } Elm327Session;
 
 void elm327_init(Elm327Session* s, const Elm327Config* cfg);
+void elm327_set_defaults(Elm327Config* cfg);
