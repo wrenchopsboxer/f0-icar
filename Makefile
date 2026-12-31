@@ -1,0 +1,27 @@
+CC ?= cc
+CFLAGS ?= -Wall -Wextra -g -fsanitize=address,undefined
+LDFLAGS ?= -fsanitize=address,undefined
+INC := -I.
+
+PORTABLE := $(wildcard elm327/*.c obd/*.c simulation/*.c)
+TESTS := $(wildcard tests/test_*.c)
+
+BUILD := build
+
+.PHONY: all test clean
+all: $(BUILD)/obdsim-cli $(BUILD)/test_obdsim
+
+$(BUILD)/obdsim-cli: tools/obdsim_cli.c $(PORTABLE) | $(BUILD)
+	$(CC) $(CFLAGS) $(INC) -o $@ tools/obdsim_cli.c $(PORTABLE) $(LDFLAGS)
+
+$(BUILD)/test_obdsim: $(TESTS) $(PORTABLE) | $(BUILD)
+	$(CC) $(CFLAGS) $(INC) -o $@ $(TESTS) $(PORTABLE) $(LDFLAGS)
+
+$(BUILD):
+	mkdir -p $(BUILD)
+
+test: $(BUILD)/test_obdsim
+	./$(BUILD)/test_obdsim
+
+clean:
+	rm -rf $(BUILD)
