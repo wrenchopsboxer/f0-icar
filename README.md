@@ -26,8 +26,36 @@ make test           # native ASan/UBSan suite
 make build/obdsim-cli
 ```
 
+## Install on Flipper Zero
+
+Two ways:
+
+**A. Direct from uFBT (installs and launches):**
+
+```sh
+ufbt launch
+```
+
+**B. Manual copy to the SD card:**
+
+1. Build: `ufbt build` produces `dist/obdsim.fap`.
+2. Insert the Flipper's microSD (or mount it over USB) and copy the FAP to
+   `apps/obdsim/obdsim.fap` (on the device this is `/ext/apps/obdsim/`).
+3. Eject, then on the Flipper open **Apps → OBDsim** and press OK to launch.
+
+The app needs the Bluetooth record (`requires = ["bt"]`), which the stock
+Unleashed firmware provides; no custom firmware or patching is required.
+
 ## Use
 
-Install `dist/obdsim.fap`, launch OBDsim, and connect a BLE client to
-`IOS-Vlink` (service 0xFFF0, notify 0xFFF1, write 0xFFF2). Send ELM327 AT
-commands or 4-hex OBD requests (e.g. `010C`) on the write characteristic.
+- Connect a BLE client to `IOS-Vlink` (service 0xFFF0, notify 0xFFF1, write
+  0xFFF2). Send ELM327 AT commands or 4-hex OBD requests (e.g. `010C`) on the
+  write characteristic; responses arrive on the notify characteristic.
+- On the Flipper screen:
+  - **Dashboard** shows BLE state, scenario, engine, RPM/SPD/ECT/BAT and faults.
+  - **Up/Down** ramps the accelerator; **OK** toggles the engine.
+  - **Left/Right** switches dashboard pages (live info / stats).
+  - **OK (long)** opens the **scenario list**: Up/Down moves the cursor, OK
+    applies the highlighted scenario (e.g. engine overheat), Left/Right changes
+    the time multiplier, Back returns.
+  - From the stats page, **OK** opens the comm log; **Back** returns.
