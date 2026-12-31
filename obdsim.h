@@ -32,8 +32,9 @@ typedef struct {
     FuriMessageQueue* rxq;
     FuriTimer* sim_timer;
     volatile bool running;
-    uint8_t cur_view; // 0 = dashboard, 1 = menu
+    uint8_t cur_view; // 0 = dashboard, 1 = menu, 2 = comm log
     uint8_t dash_page; // dashboard page index
+    uint8_t menu_cursor; // scenario list cursor
     uint8_t time_mult_idx; // index into obdsim time multipliers
     ScenarioId scenario; // active driving scenario
     uint64_t sim_ms; // accumulated simulation time

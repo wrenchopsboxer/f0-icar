@@ -105,9 +105,10 @@ static void sim_cb(void* ctx) {
 static bool obdsim_input(InputEvent* e, void* ctx) {
     ObdsimApp* app = ctx;
     bool hold = e->type == InputTypePress || e->type == InputTypeRepeat;
+    bool short_ = e->type == InputTypeShort;
 
-    if(e->key == InputKeyBack && e->type == InputTypeShort) {
-        if(app->cur_view == 2) { // comm log -> dashboard
+    if(e->key == InputKeyBack && short_) {
+        if(app->cur_view != 0) { // any sub-view -> dashboard
             app->cur_view = 0;
             view_dispatcher_switch_to_view(app->vd, 0);
             return true;
@@ -118,51 +119,59 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
 
     if(app->cur_view == 2) return false; // comm log: Back handled above
 
-    if(app->cur_view == 1) { // menu / quick settings
+    if(app->cur_view == 1) { // scenario list
         if(e->key == InputKeyUp && hold) {
-            if(app->time_mult_idx) app->time_mult_idx--;
+            if(app->menu_cursor) app->menu_cursor--;
             return true;
         }
         if(e->key == InputKeyDown && hold) {
+            if(app->menu_cursor + 1 < SCEN_COUNT) app->menu_cursor++;
+            return true;
+        }
+        if(e->key == InputKeyLeft && short_) {
+            if(app->time_mult_idx) app->time_mult_idx--;
+            return true;
+        }
+        if(e->key == InputKeyRight && short_) {
             if(app->time_mult_idx + 1 < OBSDIM_MULT_COUNT) app->time_mult_idx++;
             return true;
         }
-        if(e->key == InputKeyOk && e->type == InputTypeShort) {
-            app->scenario = (ScenarioId)((app->scenario + 1) % SCEN_COUNT);
-            return true;
-        }
-        if(e->key == InputKeyOk && e->type == InputTypeLong) {
+        if(e->key == InputKeyOk && (short_ || e->type == InputTypeLong)) {
+            app->scenario = (ScenarioId)app->menu_cursor;
             app->cur_view = 0;
             view_dispatcher_switch_to_view(app->vd, 0);
-            return true;
-        }
-        if(e->key == InputKeyRight && e->type == InputTypeShort) {
-            app->cur_view = 2;
-            view_dispatcher_switch_to_view(app->vd, 2);
             return true;
         }
         return false;
     }
 
     // dashboard
-    if(e->key == InputKeyOk && e->type == InputTypeShort) {
-        app->vstate.engine_running = !app->vstate.engine_running;
+    if(e->key == InputKeyOk && short_) {
+        if(app->dash_page) { // stats page -> comm log
+            app->cur_view = 2;
+            view_dispatcher_switch_to_view(app->vd, 2);
+        } else {
+            app->vstate.engine_running = !app->vstate.engine_running;
+        }
         return true;
     }
     if(e->key == InputKeyOk && e->type == InputTypeLong) {
+        app->menu_cursor = app->scenario;
         app->cur_view = 1;
         view_dispatcher_switch_to_view(app->vd, 1);
         return true;
     }
-    if(e->key == InputKeyUp && hold) {
-        if(app->vstate.accelerator_raw < 255) app->vstate.accelerator_raw += 10;
-        return true;
+    if(app->dash_page == 0) {
+        if(e->key == InputKeyUp && hold) {
+            if(app->vstate.accelerator_raw < 255) app->vstate.accelerator_raw += 10;
+            return true;
+        }
+        if(e->key == InputKeyDown && hold) {
+            if(app->vstate.accelerator_raw >= 10) app->vstate.accelerator_raw -= 10;
+            return true;
+        }
     }
-    if(e->key == InputKeyDown && hold) {
-        if(app->vstate.accelerator_raw >= 10) app->vstate.accelerator_raw -= 10;
-        return true;
-    }
-    if((e->key == InputKeyLeft || e->key == InputKeyRight) && e->type == InputTypeShort) {
+    if((e->key == InputKeyLeft || e->key == InputKeyRight) && short_) {
         app->dash_page = (app->dash_page + 1) % 2;
         return true;
     }
