@@ -45,7 +45,8 @@ struct ObdsimSvc {
 static ObdsimSvc obdsim_svc_instance;
 static const uint8_t obdsim_rx_seed[8] = {0};
 
-static const BleGattCharacteristicParams obdsim_chars[2] = {
+// Mutable so obdsim_svc_start can apply configured UUIDs.
+static BleGattCharacteristicParams obdsim_chars[2] = {
     [0] = {.name = "Write",
            .descriptor_params = NULL,
            .data.fixed = {.ptr = obdsim_rx_seed, .length = sizeof(obdsim_rx_seed)},
@@ -82,8 +83,10 @@ static BleEventAckStatus obdsim_svc_event_handler(void* event, void* context) {
         (aci_gatt_attribute_modified_event_rp0*)blecore_evt->data;
 
     const uint16_t write_h = svc->write_char.handle;
+    // CCCD sits two handles past the characteristic declaration (value at +1).
     const uint16_t notify_cccd =
-        svc->notify_char.descriptor_handle ? svc->notify_char.descriptor_handle : svc->notify_char.handle + 1;
+        svc->notify_char.descriptor_handle ? svc->notify_char.descriptor_handle
+                                           : svc->notify_char.handle + 2;
 
     if(attr->Attr_Handle == notify_cccd) {
         svc->subscribed = (attr->Attr_Data_Length >= 1) && (attr->Attr_Data[0] & 0x01);
@@ -96,13 +99,18 @@ static BleEventAckStatus obdsim_svc_event_handler(void* event, void* context) {
     return ret;
 }
 
-ObdsimSvc* obdsim_svc_start(void) {
+ObdsimSvc* obdsim_svc_start(uint16_t svc_uuid, uint16_t notify_uuid, uint16_t write_uuid) {
     ObdsimSvc* svc = &obdsim_svc_instance;
     furi_check(!svc->running);
+    if(!svc_uuid) svc_uuid = 0xFFF0;
+    if(!notify_uuid) notify_uuid = 0xFFF1;
+    if(!write_uuid) write_uuid = 0xFFF2;
+    obdsim_chars[0].uuid.Char_UUID_16 = write_uuid;
+    obdsim_chars[1].uuid.Char_UUID_16 = notify_uuid;
 
-    Service_UUID_t svc_uuid;
-    svc_uuid.Service_UUID_16 = 0xFFF0;
-    if(!ble_gatt_service_add(UUID_TYPE_16, &svc_uuid, PRIMARY_SERVICE, 6, &svc->svc_handle)) {
+    Service_UUID_t svc_uuid_t;
+    svc_uuid_t.Service_UUID_16 = svc_uuid;
+    if(!ble_gatt_service_add(UUID_TYPE_16, &svc_uuid_t, PRIMARY_SERVICE, 6, &svc->svc_handle)) {
         FURI_LOG_E(TAG, "failed to add service");
         return NULL;
     }

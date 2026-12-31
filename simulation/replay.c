@@ -149,6 +149,8 @@ bool replay_step(Replay* r, uint32_t dt_ms, ReplayRow* out) {
     float frac = 0;
     if(r->has_next && r->next.t_ms > r->cur.t_ms) {
         frac = (float)(r->pos_ms - r->cur.t_ms) / (float)(r->next.t_ms - r->cur.t_ms);
+        if(frac < 0) frac = 0;
+        if(frac > 1) frac = 1;
     }
     *out = lerp(&r->cur, &r->next, frac);
     return true;

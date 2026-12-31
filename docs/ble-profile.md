@@ -32,6 +32,14 @@ and serve ELM327 traffic over a single notify/write pair.
 8 chunks fragmented at min(20, mtu), gates notifications on a subscriber, and
 clears rx/tx + bumps an epoch on disconnect so stale responses are dropped.
 
+The app polls the CCCD subscription at 10 Hz: on subscribe it opens the
+transport gate; on unsubscribe it calls `obdsim_transport_disconnect` (epoch
+bump, rx/tx cleared) and re-arms advertising, so a dropped central is
+recoverable without restarting the app.
+
+Name and the 16-bit UUIDs come from the config file (`name`, `svc`, `notify`,
+`write`); defaults are IOS-Vlink / FFF0 / FFF1 / FFF2.
+
 ## Confirmed vs provisional
 
 | Item | Status |

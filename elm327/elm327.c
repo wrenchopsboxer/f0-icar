@@ -12,7 +12,7 @@ void elm327_set_defaults(Elm327Config* cfg) {
     strcpy(cfg->id_string, "ELM327 v2.3");
     cfg->protocol = 6;
     cfg->auto_protocol = 6;
-    strcpy(cfg->can_header, "7DF");
+    strcpy(cfg->can_header, "7E0"); // real-adapter default transmit header
     cfg->rx_filter = 0x1FFFFFFFu;
     cfg->can_filter = 0;
     cfg->adaptive = 1;
@@ -21,6 +21,7 @@ void elm327_set_defaults(Elm327Config* cfg) {
 
 void elm327_init(Elm327Session* s, const Elm327Config* cfg) {
     memset(s, 0, sizeof(*s));
+    s->voltage_mv = 12600;
     if(cfg) {
         s->cfg = *cfg;
     } else {

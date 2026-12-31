@@ -1,4 +1,5 @@
 #include "obd/obd_dispatcher.h"
+#include "obd/obd_extended.h"
 #include "obd/obd_isotp.h"
 #include "simulation/vehicle.h"
 #include <assert.h>
@@ -23,7 +24,7 @@ int test_obd_dispatcher(void) {
     char out[128];
 
     // Mode 01 physical: rpm pid 0C -> "41 0C" + rpm bytes
-    ObdRequest r = {0x01, 0x0C, 0x7E8, false, &cfg};
+    ObdRequest r = {.mode = 0x01, .pid = 0x0C, .rx_id = 0x7E8, .functional = false, .cfg = &cfg};
     assert(obd_dispatch(&r, &st, out, sizeof(out)));
     assert(has(out, "41 0C"));
 
@@ -70,6 +71,19 @@ int test_obd_dispatcher(void) {
     n = obd_isotp_ff(pay, 4, 12, frame);
     assert(n == 6 && frame[0] == 0x10 && frame[1] == 12);
     assert(memcmp(frame + 2, pay, 4) == 0);
+
+    // Mode 22 extended PID from the config table (61858 = oil temp, field 6)
+    assert(obd_ext_load("storage/pids/subaru_extended.conf"));
+    st.oil_temp_raw = 130; // 90 C
+    r.mode = 0x22;
+    r.rid = 61858;
+    r.pid = 0;
+    assert(obd_dispatch(&r, &st, out, sizeof(out)));
+    assert(has(out, "62 F1 A2"));
+    // Unknown RID -> NO DATA
+    r.rid = 0x1234;
+    assert(obd_dispatch(&r, &st, out, sizeof(out)));
+    assert(has(out, "NO DATA"));
 
     return 0;
 }

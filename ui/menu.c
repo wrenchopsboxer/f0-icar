@@ -6,25 +6,37 @@
 #include "../obdsim.h"
 #include "../simulation/scenarios.h"
 
-// Scenario list selector. Up/Down moves the cursor, OK applies, Left/Right
-// adjusts the time multiplier, Back/long-OK returns to the dashboard.
+// Scenario list selector plus fault/replay toggles. Up/Down moves the cursor,
+// OK applies, Left/Right adjusts the time multiplier, Back returns to the
+// dashboard.
+#define MENU_ROWS (SCEN_COUNT + 2) // scenarios + faults + replay
+
 static void menu_draw(Canvas* c, void* ctx) {
     ObdsimApp* app = ctx;
     canvas_clear(c);
     canvas_set_font(c, FontPrimary);
-    canvas_draw_str(c, 2, 9, "Scenario");
+    canvas_draw_str(c, 2, 9, "Menu");
     canvas_set_font(c, FontSecondary);
 
-    // Window of 5 scenarios centred on the cursor.
+    // Window of 5 rows centred on the cursor.
     int start = app->menu_cursor - 2;
     if(start < 0) start = 0;
-    if(start > SCEN_COUNT - 5) start = SCEN_COUNT - 5;
+    if(start > MENU_ROWS - 5) start = MENU_ROWS - 5;
     if(start < 0) start = 0;
     int y = 20;
-    for(int i = start; i < SCEN_COUNT && i < start + 5 && y <= 56; i++) {
+    char mbuf[32];
+    for(int i = start; i < MENU_ROWS && i < start + 5 && y <= 56; i++) {
         bool sel = (i == app->menu_cursor);
         if(sel) canvas_draw_str(c, 0, y, ">");
-        canvas_draw_str(c, 8, y, scenario_name(i));
+        if(i < SCEN_COUNT) {
+            canvas_draw_str(c, 8, y, scenario_name(i));
+        } else if(i == SCEN_COUNT) {
+            snprintf(mbuf, sizeof(mbuf), "Faults: %s", app->cfg.fault_enabled ? "on" : "off");
+            canvas_draw_str(c, 8, y, mbuf);
+        } else {
+            snprintf(mbuf, sizeof(mbuf), "Replay: %s", app->replay_on ? "stop" : "start");
+            canvas_draw_str(c, 8, y, mbuf);
+        }
         y += 9;
     }
 

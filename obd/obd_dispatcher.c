@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "obd_dtc.h"
+#include "obd_extended.h"
 #include "obd_pids.h"
 
 static const char HEX[] = "0123456789ABCDEF";
@@ -138,6 +139,31 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
             resp[rn++] = 0x41;
             resp[rn++] = req->pid;
             for(uint8_t i = 0; i < dlen; i++) resp[rn++] = data[i];
+            for(size_t i = 0; i < rn; i++) {
+                len += hex2(out, len, cap, resp[i]);
+                if(cfg && cfg->spaces && i + 1 < rn) len += app(out, len, cap, " ");
+            }
+        } else {
+            len += app(out, len, cap, "NO DATA");
+        }
+    } else if(req->mode == 0x22) {
+        uint8_t data[8];
+        uint8_t dlen = 0;
+        bool ok = obd_ext_read(req->rid, v, data, &dlen);
+        if(!ok) ok = obd_ext_raw(req->rid, data, &dlen);
+
+        if(cfg && cfg->headers) {
+            len += hex3(out, len, cap, req->rx_id);
+            len += app(out, len, cap, " ");
+        }
+
+        if(ok) {
+            uint8_t resp[12];
+            size_t rn = 0;
+            resp[rn++] = 0x62;
+            resp[rn++] = (uint8_t)(req->rid >> 8);
+            resp[rn++] = (uint8_t)(req->rid & 0xFF);
+            for(uint8_t i = 0; i < dlen && rn < sizeof(resp); i++) resp[rn++] = data[i];
             for(size_t i = 0; i < rn; i++) {
                 len += hex2(out, len, cap, resp[i]);
                 if(cfg && cfg->spaces && i + 1 < rn) len += app(out, len, cap, " ");

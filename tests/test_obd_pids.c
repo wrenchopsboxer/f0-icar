@@ -11,13 +11,13 @@ int test_obd_pids(void) {
     memset(&st, 0, sizeof(st));
     uint8_t out[8], len;
 
-    // RPM (0C): A = rpm/4, B = (rpm%4)*64
+    // RPM (0C): raw = rpm*4
     st.rpm = 800;
     enc(0x0C, &st, out, &len);
-    assert(len == 2 && out[0] == 200 && out[1] == 0);
-    st.rpm = 801; // B = (801%4)*64 = 64
+    assert(len == 2 && out[0] == 0x0C && out[1] == 0x80);
+    st.rpm = 801; // raw = 3204 = 0x0C84
     enc(0x0C, &st, out, &len);
-    assert(out[0] == 200 && out[1] == 64);
+    assert(out[0] == 0x0C && out[1] == 0x84);
 
     // Coolant (05): A = raw - 40
     st.coolant_raw = 90;
@@ -32,10 +32,10 @@ int test_obd_pids(void) {
     enc(0x0D, &st, out, &len);
     assert(len == 1 && out[0] == 60);
 
-    // MAF (10): A = raw/100 (floor)
-    st.maf_raw = 3250;
+    // MAF (10): 2-byte raw = g/s*100
+    st.maf_raw = 3250; // 0x0CB2
     enc(0x10, &st, out, &len);
-    assert(len == 1 && out[0] == 32);
+    assert(len == 2 && out[0] == 0x0C && out[1] == 0xB2);
 
     // Throttle (11): A = raw*100/255
     st.throttle_raw = 128;
@@ -53,6 +53,33 @@ int test_obd_pids(void) {
 
     // Unknown pid returns false
     assert(!obd_pid_encode(0x7E, &st, out, &len));
+
+    // Timing advance (0E): load*60/255
+    st.load_raw = 255;
+    enc(0x0E, &st, out, &len);
+    assert(len == 1 && out[0] == 60);
+
+    // Accelerator pedal D (49): accelerator*100/255
+    st.accelerator_raw = 255;
+    enc(0x49, &st, out, &len);
+    assert(len == 1 && out[0] == 100);
+
+    // Supported-PID windows 40/60 come from the registry (w4 = big-endian)
+    st.mil = true;
+    enc(0x40, &st, out, &len);
+    assert(len == 4);
+    uint32_t b40 = ((uint32_t)out[0] << 24) | ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) |
+                   out[3];
+    assert(b40 & (1u << (0x42 - 0x41))); // 42 implemented -> bit set
+    enc(0x60, &st, out, &len);
+    assert(len == 4);
+    uint32_t b60 = ((uint32_t)out[0] << 24) | ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) |
+                   out[3];
+    assert(b60 == 0); // no PIDs 61..80 implemented
+
+    // MIL bit in Mode 01 status byte A
+    enc(0x01, &st, out, &len);
+    assert(len == 4 && (out[0] & 0x80));
 
     // Bitmap matches the registry: bit (pid-1) set for supported pids <= 0x20
     size_t n;

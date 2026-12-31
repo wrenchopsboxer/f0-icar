@@ -32,7 +32,7 @@ int test_elm327_commands(void) {
     assert(has(out, "ELM327 v2.3"));
 
     run(&a, "ATRV", out, sizeof(out));
-    assert(has(out, "12.6V"));
+    assert(has(out, "12.6")); // session voltage default 12600 mV
 
     run(&a, "AT@1", out, sizeof(out));
     assert(has(out, "ELM327 v2.3"));
@@ -124,9 +124,9 @@ int test_elm327_commands(void) {
     run(&c, "ATCFC1", out, sizeof(out));
     assert(has(out, "OK") && c.cfg.can_filter == 1);
     run(&c, "ATAL", out, sizeof(out));
-    assert(out[0] != 0); // prints a timeout value
+    assert(has(out, "OK"));
     run(&c, "ATNL", out, sizeof(out));
-    assert(out[0] != 0);
+    assert(has(out, "OK"));
 
     // --- unknown commands ---
     Elm327Session u = mk();

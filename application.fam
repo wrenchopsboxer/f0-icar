@@ -5,6 +5,7 @@ App(
     entry_point="obdsim_app",
     sources=["*.c", "!tests", "!tools"],
     requires=["gui", "bt"],
+    fap_file_assets="assets",
     stack_size=4 * 1024,
     fap_category="Bluetooth",
     fap_author="WrenchOpsBoxer",

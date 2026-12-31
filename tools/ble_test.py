@@ -18,12 +18,14 @@ SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
 NOTIFY = "0000fff1-0000-1000-8000-00805f9b34fb"
 WRITE = "0000fff2-0000-1000-8000-00805f9b34fb"
 
-# Minimal Mode 01 decoders (pid -> (name, scale, unit)).
+# Minimal Mode 01 decoders (pid -> (name, scale, unit)). 2-byte PIDs combine
+# both payload bytes.
+TWO_BYTE = {0x0C, 0x10, 0x1E, 0x42}
 DECODE = {
     0x0C: ("RPM", 0.25, "rpm"),
     0x0D: ("speed", 1.0, "km/h"),
     0x05: ("ECT", lambda v: v - 40, "C"),
-    0x10: ("MAF", 1.0, "g/s"),
+    0x10: ("MAF", 0.01, "g/s"),
     0x11: ("throttle", 100.0 / 255, "%"),
     0x2F: ("fuel level", 100.0 / 255, "%"),
     0x42: ("control module voltage", 0.001, "V"),
@@ -48,7 +50,7 @@ def decode(pid, payload):
     if pid not in DECODE:
         return payload.hex(" ")
     name, scale, unit = DECODE[pid]
-    val = payload[0]
+    val = (payload[0] << 8) | payload[1] if (pid in TWO_BYTE and len(payload) > 1) else payload[0]
     val = scale(val) if callable(scale) else val * scale
     return f"{name}={val:.2f} {unit}"
 

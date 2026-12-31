@@ -35,7 +35,7 @@ static void enc_00(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_01(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w4(out, len, (uint32_t)st->monitor_status << 16);
+    w4(out, len, ((uint32_t)st->monitor_status << 16) | (st->mil ? (0x80u << 24) : 0));
 }
 
 static void enc_03(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -55,7 +55,7 @@ static void enc_06(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_07(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)((unsigned)st->fuel_trim_b2 * 100 / 128 - 100 + 256) % 256);
+    w1(out, len, (uint8_t)((unsigned)st->fuel_trim_b1_lt * 100 / 128 - 100 + 256) % 256);
 }
 
 static void enc_0B(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -63,8 +63,7 @@ static void enc_0B(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_0C(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    uint16_t q = st->rpm / 4;
-    w2(out, len, (uint16_t)((q << 8) | ((st->rpm - q * 4) * 64)));
+    w2(out, len, (uint16_t)(st->rpm * 4)); // RPM = raw/4
 }
 
 static void enc_0D(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -72,7 +71,7 @@ static void enc_0D(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_0E(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, st->baro_raw);
+    w1(out, len, (uint8_t)(st->load_raw * 60 / 255)); // timing advance deg BTDC
 }
 
 static void enc_0F(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -80,7 +79,7 @@ static void enc_0F(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_10(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)(st->maf_raw / 100));
+    w2(out, len, st->maf_raw); // g/s * 100
 }
 
 static void enc_11(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -119,12 +118,23 @@ static void enc_31(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_33(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, st->throttle_raw);
+    w1(out, len, st->baro_raw);
+}
+
+// Supported-PID bitmap for a 32-PID window [lo,hi].
+static void enc_bitmap(uint8_t lo, uint8_t hi, uint8_t* out, uint8_t* len) {
+    uint32_t b = 0;
+    size_t n;
+    const ObdPidDef* regs = obd_pid_registry(&n);
+    for(size_t i = 0; i < n; i++) {
+        if(regs[i].pid >= lo && regs[i].pid <= hi) b |= (1u << (regs[i].pid - lo));
+    }
+    w4(out, len, b);
 }
 
 static void enc_40(const VehicleState* st, uint8_t* out, uint8_t* len) {
     (void)st;
-    w1(out, len, 0);
+    enc_bitmap(0x41, 0x60, out, len);
 }
 
 static void enc_42(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -148,12 +158,11 @@ static void enc_46(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_49(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)((unsigned)st->load_raw * 100 / 255));
+    w1(out, len, (uint8_t)((unsigned)st->accelerator_raw * 100 / 255));
 }
 
 static void enc_4A(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    (void)st;
-    w1(out, len, 0);
+    w1(out, len, (uint8_t)((unsigned)st->throttle_raw * 100 / 255));
 }
 
 static void enc_51(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -169,7 +178,8 @@ static void enc_5E(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_60(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, st->gear);
+    (void)st;
+    enc_bitmap(0x61, 0x80, out, len);
 }
 
 #define REG(p, fn) \

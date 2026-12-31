@@ -16,7 +16,7 @@ typedef struct {
     uint16_t timeout_ms;
     uint8_t protocol;      // selected protocol id (default 6 = ISO 15765-4 CAN)
     uint8_t auto_protocol; // ATTP auto protocol
-    char can_header[8];    // ATSH transmit header (hex)
+    char can_header[9];    // ATSH transmit header (8 hex digits + NUL)
     uint32_t rx_filter;    // ATCRA receive mask
     uint8_t can_filter;    // ATCFC CAN filter control
     uint8_t adaptive;      // ATAT adaptive timing
@@ -25,6 +25,7 @@ typedef struct {
 
 typedef struct Elm327Session {
     Elm327Config cfg;
+    uint16_t voltage_mv; // ATRV source; the app keeps it in sync with the sim
     char input[ELM327_INPUT_MAX];
     uint16_t input_len;
     char command[ELM327_INPUT_MAX];

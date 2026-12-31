@@ -32,7 +32,17 @@ installing `dist/obdsim.fap`.
 
 - [ ] `python3 tools/ble_test.py --name IOS-Vlink --duration 30 --pids 010C,010D`
       passes end-to-end.
-- [ ] `python3 tools/inspect_adapter.py --name IOS-Vlink` dumps the profile.
+- [ ] `python3 tools/inspect_adapter.py --name IOS-Vlink` dumps the profile
+      incl. CCCD descriptors.
+
+## New since review (verify on device)
+
+- [ ] ATRV reflects the simulated battery (ignition on ~12.3 V, charging ~14 V).
+- [ ] OBD responses end with the `>` prompt.
+- [ ] Mode 22 (`22F1A2`) returns oil temp from the bundled config.
+- [ ] Menu → Faults toggles mangle/NO-DATA faults (dashboard FLT flips).
+- [ ] Menu → Replay starts the bundled CSV trip (stats page shows progress).
+- [ ] ATSH7DF makes requests functional; ATSH back to 7E0 restores physical.
 
 ## Firmware
 

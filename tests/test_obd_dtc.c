@@ -21,7 +21,7 @@ int test_obd_dtc(void) {
 
     // Mode 03 stored DTCs
     obd_dtc_add(&st, 0x0101);
-    ObdRequest r = {0x03, 0x00, 0x7E8, false, &cfg};
+    ObdRequest r = {.mode = 0x03, .pid = 0x00, .rx_id = 0x7E8, .functional = false, .cfg = &cfg};
     assert(obd_dispatch(&r, &st, out, sizeof(out)));
     assert(has(out, "43 01 01 01"));
 

@@ -30,7 +30,8 @@ void engine_step(VehicleState* st, uint32_t dt_ms) {
 
         st->rpm = sim_approach_u16(st->rpm, (uint16_t)rpm_target, 2.0f, dt_s);
         st->load_raw = (uint8_t)st->throttle_raw;
-        st->maf_raw = (uint16_t)(st->rpm * (st->load_raw + 20) / 10);
+        uint32_t maf = (uint32_t)st->rpm * (st->load_raw + 20) / 10;
+        st->maf_raw = (uint16_t)(maf > 65535 ? 65535 : maf);
 
         // Fuel burn scales with airflow; level drops as it is consumed.
         st->fuel_consumed_ml += (uint32_t)(st->maf_raw * dt_s / 100);

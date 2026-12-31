@@ -8,6 +8,8 @@
 #include "ble/ble_service.h"
 #include "ble/ble_transport.h"
 #include "commlog.h"
+#include "simulation/fault_injection.h"
+#include "simulation/replay.h"
 #include "storage/configuration.h"
 #include "simulation/scenarios.h"
 #include "simulation/vehicle.h"
@@ -27,10 +29,14 @@ typedef struct {
     VehicleState vstate;
     CommLog comm;
     ObdsimConfig cfg;
+    FaultEngine faults;
+    bool was_sub; // last known BLE subscription state
 
     FuriThread* worker;
     FuriMessageQueue* rxq;
     FuriTimer* sim_timer;
+    FuriMutex* vlock; // guards vstate across worker/timer/GUI
+    Storage* storage;
     volatile bool running;
     uint8_t cur_view; // 0 = dashboard, 1 = menu, 2 = comm log
     uint8_t dash_page; // dashboard page index
@@ -38,6 +44,9 @@ typedef struct {
     uint8_t time_mult_idx; // index into obdsim time multipliers
     ScenarioId scenario; // active driving scenario
     uint64_t sim_ms; // accumulated simulation time
+    uint32_t real_ms; // wall-clock ms (statistics window)
+    Replay replay; // CSV trip replay
+    bool replay_on;
 
     uint32_t req_count; // commands handled (for req/s)
     uint32_t sim_ticks; // 10 Hz sim ticks

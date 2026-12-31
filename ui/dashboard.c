@@ -22,7 +22,11 @@ static void dashboard_draw(Canvas* c, void* ctx) {
         canvas_draw_str(c, 2, 30, buf);
         snprintf(buf, sizeof(buf), "x%u time", obdsim_mult(app->time_mult_idx));
         canvas_draw_str(c, 2, 40, buf);
-        canvas_draw_str(c, 2, 52, "OK: comm log");
+        if(app->replay_on) {
+            snprintf(buf, sizeof(buf), "replay %u%%", (unsigned)replay_progress(&app->replay));
+            canvas_draw_str(c, 2, 48, buf);
+        }
+        canvas_draw_str(c, 2, 56, "OK: comm log");
         return;
     }
 
@@ -31,7 +35,7 @@ static void dashboard_draw(Canvas* c, void* ctx) {
     snprintf(buf, sizeof(buf), "SCEN %s", scenario_name(app->scenario));
     canvas_draw_str(c, 2, 30, buf);
     snprintf(buf, sizeof(buf), "ENG %s  FLT %s", app->vstate.engine_running ? "run" : "off",
-             app->cfg.fault_enabled ? "on" : "off");
+             fault_active(&app->faults) ? "on" : "off");
     canvas_draw_str(c, 2, 40, buf);
     snprintf(buf, sizeof(buf), "RPM %u  SPD %u", app->vstate.rpm, app->vstate.speed_kmh);
     canvas_draw_str(c, 2, 50, buf);

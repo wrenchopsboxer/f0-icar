@@ -18,7 +18,7 @@ int test_obd_addressing(void) {
     char out[128];
 
     // default ECU ids: physical 7E8 and functional 7DF both answer
-    ObdRequest r = {0x01, 0x0C, 0x7E8, false, &cfg};
+    ObdRequest r = {.mode = 0x01, .pid = 0x0C, .rx_id = 0x7E8, .functional = false, .cfg = &cfg};
     assert(obd_dispatch(&r, &st, out, sizeof(out)) && has(out, "41 0C"));
     r.functional = true;
     r.rx_id = 0x7DF;

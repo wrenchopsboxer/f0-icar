@@ -7,6 +7,7 @@
 #include <ble/core/ble_defs.h>
 #include <ble/core/ble_std.h>
 #include "ble_service.h"
+#include "storage/configuration.h"
 
 #define TAG "ObdsimProfile"
 
@@ -16,10 +17,11 @@ typedef struct {
 } ObdsimProfile;
 
 static FuriHalBleProfileBase* obdsim_profile_start(FuriHalBleProfileParams params) {
-    UNUSED(params);
+    const ObdsimConfig* cfg = params;
     ObdsimProfile* profile = malloc(sizeof(ObdsimProfile));
     profile->base.config = obdsim_profile;
-    profile->svc = obdsim_svc_start();
+    profile->svc =
+        cfg ? obdsim_svc_start(cfg->svc, cfg->notify, cfg->write) : obdsim_svc_start(0xFFF0, 0xFFF1, 0xFFF2);
     FURI_LOG_I(TAG, "profile started");
     return &profile->base;
 }
@@ -44,11 +46,18 @@ static const GapConfig obdsim_gap_config = {
 };
 
 static void obdsim_profile_get_gap_config(GapConfig* config, FuriHalBleProfileParams profile_params) {
-    UNUSED(profile_params);
+    const ObdsimConfig* cfg = profile_params;
     furi_check(config);
     memcpy(config, &obdsim_gap_config, sizeof(GapConfig));
     memcpy(config->mac_address, furi_hal_version_get_ble_mac(), sizeof(config->mac_address));
-    snprintf(config->adv_name, FURI_HAL_VERSION_DEVICE_NAME_LENGTH, "%cIOS-Vlink", AD_TYPE_COMPLETE_LOCAL_NAME);
+    if(cfg && cfg->name[0]) {
+        snprintf(config->adv_name, FURI_HAL_VERSION_DEVICE_NAME_LENGTH, "%c%s",
+                 AD_TYPE_COMPLETE_LOCAL_NAME, cfg->name);
+        config->adv_service.Service_UUID_16 = cfg->svc;
+    } else {
+        snprintf(config->adv_name, FURI_HAL_VERSION_DEVICE_NAME_LENGTH, "%cIOS-Vlink",
+                 AD_TYPE_COMPLETE_LOCAL_NAME);
+    }
 }
 
 static const FuriHalBleProfileTemplate obdsim_profile_template = {

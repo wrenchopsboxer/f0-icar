@@ -9,6 +9,7 @@
 typedef struct {
     uint8_t mode;
     uint8_t pid;
+    uint16_t rid;          // Mode 22 data identifier (2 bytes)
     uint16_t rx_id;        // targeted ECU id (for ATCRA filtering)
     bool functional;       // functional (7DF) vs physical addressing
     const Elm327Config* cfg;

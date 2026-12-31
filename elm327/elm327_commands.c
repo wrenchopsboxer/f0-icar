@@ -62,7 +62,8 @@ bool elm327_handle_at(Elm327Session* s, const char* cmd, char* out, size_t cap) 
               (strncmp(ns, "ATI", 3) == 0 && ns[3] == 0)) {
         snprintf(body, sizeof(body), "%s", s->cfg.id_string);
     } else if(strncmp(ns, "ATRV", 4) == 0) {
-        snprintf(body, sizeof(body), "12.6V");
+        snprintf(body, sizeof(body), "%u.%03uV", (unsigned)(s->voltage_mv / 1000),
+                 (unsigned)(s->voltage_mv % 1000));
     } else if(strncmp(ns, "ATDPN", 5) == 0) {
         snprintf(body, sizeof(body), "%u", (unsigned)s->cfg.protocol);
     } else if(strncmp(ns, "ATDP", 4) == 0) {
@@ -83,7 +84,7 @@ bool elm327_handle_at(Elm327Session* s, const char* cmd, char* out, size_t cap) 
         s->cfg.timeout_ms = (uint16_t)tail_hex(ns + 4);
         snprintf(body, sizeof(body), "OK");
     } else if(strncmp(ns, "ATSH", 4) == 0) {
-        snprintf(s->cfg.can_header, sizeof(s->cfg.can_header), "%.*s", 7, ns + 4);
+        snprintf(s->cfg.can_header, sizeof(s->cfg.can_header), "%.*s", 8, ns + 4);
         snprintf(body, sizeof(body), "OK");
     } else if(strncmp(ns, "ATCRA", 5) == 0) {
         if(ns[5] != 0) {
@@ -97,6 +98,12 @@ bool elm327_handle_at(Elm327Session* s, const char* cmd, char* out, size_t cap) 
         snprintf(body, sizeof(body), "OK");
     } else if(strncmp(ns, "ATAT", 4) == 0) {
         s->cfg.adaptive = (uint8_t)tail_num(ns + 4);
+        snprintf(body, sizeof(body), "OK");
+    } else if(strncmp(ns, "ATAL", 4) == 0) {
+        // Recall stored protocol: single-protocol adapter, nothing to recall.
+        snprintf(body, sizeof(body), "OK");
+    } else if(strncmp(ns, "ATNL", 4) == 0) {
+        // Normal mode: already normal.
         snprintf(body, sizeof(body), "OK");
     } else if(is_toggle(ns, 'E', &v)) {
         s->cfg.echo = v;

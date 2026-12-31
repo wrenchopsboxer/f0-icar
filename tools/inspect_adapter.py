@@ -37,11 +37,12 @@ async def run(args):
             sd = {"uuid": s.uuid, "characteristics": []}
             for c in s.characteristics:
                 descs = []
-                try:
-                    descs = [{"uuid": d.uuid, "value": d.read().decode(errors="replace")}
-                             for d in c.descriptors]
-                except Exception:
-                    pass
+                for d in c.descriptors:
+                    try:
+                        v = await d.read()
+                        descs.append({"uuid": d.uuid, "value": v.decode(errors="replace")})
+                    except Exception:
+                        descs.append({"uuid": d.uuid, "value": None})
                 sd["characteristics"].append({
                     "uuid": c.uuid,
                     "props": c.properties,

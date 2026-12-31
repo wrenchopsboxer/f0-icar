@@ -38,7 +38,8 @@ ufbt launch
 
 **B. Manual copy to the SD card:**
 
-1. Build: `ufbt build` produces `dist/obdsim.fap`.
+1. Build: `ufbt build` produces `dist/obdsim.fap` (the config seed and the
+   sample CSV are bundled inside the FAP as file assets).
 2. Insert the Flipper's microSD (or mount it over USB) and copy the FAP to
    `apps/obdsim/obdsim.fap` (on the device this is `/ext/apps/obdsim/`).
 3. Eject, then on the Flipper open **Apps → OBDsim** and press OK to launch.
@@ -55,7 +56,7 @@ Unleashed firmware provides; no custom firmware or patching is required.
   - **Dashboard** shows BLE state, scenario, engine, RPM/SPD/ECT/BAT and faults.
   - **Up/Down** ramps the accelerator; **OK** toggles the engine.
   - **Left/Right** switches dashboard pages (live info / stats).
-  - **OK (long)** opens the **scenario list**: Up/Down moves the cursor, OK
-    applies the highlighted scenario (e.g. engine overheat), Left/Right changes
-    the time multiplier, Back returns.
+  - **OK (long)** opens the **menu**: a scenario list (Up/Down cursor, OK
+    applies, e.g. engine overheat), plus **Faults** and **Replay** toggles;
+    Left/Right changes the time multiplier, Back returns.
   - From the stats page, **OK** opens the comm log; **Back** returns.

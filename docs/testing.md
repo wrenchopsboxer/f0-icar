@@ -28,7 +28,7 @@ it. Every suite must pass with no warnings.
 ## CLI
 
 `build/obdsim-cli` runs a full AT+OBD session natively (e.g. `010C` -> `41 0C
-BB 80`).
+0C 80`).
 
 ## On-device
 

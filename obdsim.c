@@ -6,6 +6,7 @@
 #include <gui/view.h>
 #include <gui/view_dispatcher.h>
 #include <input/input.h>
+#include <storage/storage.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -14,16 +15,55 @@
 #include "elm327/elm327.h"
 #include "elm327/elm327_commands.h"
 #include "obd/obd_dispatcher.h"
+#include "obd/obd_extended.h"
 #include "ui/communication_log.h"
 #include "ui/dashboard.h"
 #include "ui/menu.h"
 
 #define TAG "Obdsim"
 
+#define OBSDIM_EXT_PATH "/ext/apps/obdsim/storage/pids/subaru_extended.conf"
+#define OBSDIM_REPLAY_PATH "/ext/apps/obdsim/storage/recordings/example_drive.csv"
+
 typedef struct {
     uint16_t len;
     uint8_t data[64];
 } RxBuf;
+
+// microSD-backed CSV line source for replay (streaming chunks, no full load).
+#define RF_CHUNK 256
+typedef struct {
+    File* f;
+    uint8_t buf[RF_CHUNK];
+    uint16_t buflen;
+    uint16_t bufpos;
+} ReplayFile;
+
+static bool replay_file_read(void* ctx, char* out, size_t cap) {
+    ReplayFile* rf = ctx;
+    size_t n = 0;
+    for(;;) {
+        if(rf->bufpos >= rf->buflen) {
+            rf->buflen = storage_file_read(rf->f, rf->buf, RF_CHUNK);
+            rf->bufpos = 0;
+            if(rf->buflen == 0) break;
+        }
+        char c = rf->buf[rf->bufpos++];
+        if(c == '\n') {
+            if(n == 0) continue; // skip blank lines
+            out[n] = 0;
+            return true;
+        }
+        if(c != '\r' && n < cap - 1) out[n++] = c;
+    }
+    out[n] = 0;
+    return n > 0; // trailing line without newline
+}
+
+static void replay_file_restart(void* ctx) {
+    ReplayFile* rf = ctx;
+    storage_file_seek(rf->f, 0, true);
+}
 
 static void flush_tx(ObdsimApp* app) {
     const uint8_t* p;
@@ -36,16 +76,20 @@ static void flush_tx(ObdsimApp* app) {
 static void on_cmd(const char* cmd, void* ctx) {
     ObdsimApp* app = ctx;
     app->req_count++;
-    commlog_req(&app->comm, (uint32_t)app->sim_ms);
-    commlog_add(&app->comm, (uint32_t)app->sim_ms, false, (const uint8_t*)cmd, strlen(cmd));
+    commlog_req(&app->comm, app->real_ms);
+    commlog_add(&app->comm, app->real_ms, false, (const uint8_t*)cmd, strlen(cmd));
     app->comm.rx_count++;
     char out[256];
+    bool is_obd = false;
 
+    furi_mutex_acquire(app->vlock, FuriWaitForever);
+    app->transport.elm.voltage_mv = app->vstate.voltage_mv;
     if(strncmp(cmd, "AT", 2) == 0) {
+        furi_mutex_release(app->vlock);
         elm327_handle_at(&app->transport.elm, cmd, out, sizeof(out));
     } else {
         size_t n = strlen(cmd);
-        bool is_obd = n == 4;
+        is_obd = n == 4 || n == 6;
         if(is_obd) {
             for(size_t i = 0; i < n; i++) {
                 char c = cmd[i];
@@ -55,21 +99,54 @@ static void on_cmd(const char* cmd, void* ctx) {
         if(is_obd) {
             unsigned m = strtoul(cmd, NULL, 16);
             ObdRequest r = {
-                .mode = (uint8_t)((m >> 8) & 0xFF),
-                .pid = (uint8_t)(m & 0xFF),
+                .mode = (uint8_t)((m >> (n == 6 ? 16 : 8)) & 0xFF),
+                .pid = (uint8_t)((m >> (n == 6 ? 8 : 0)) & 0xFF),
+                .rid = (uint16_t)(m & 0xFFFF),
                 .rx_id = 0x7E8,
                 .functional = false,
                 .cfg = &app->transport.elm.cfg,
             };
+            // ATSH sets the transmit header; use it as the target ECU id.
+            if(app->transport.elm.cfg.can_header[0]) {
+                r.rx_id = (uint16_t)strtoul(app->transport.elm.cfg.can_header, NULL, 16);
+            }
             if(!obd_dispatch(&r, &app->vstate, out, sizeof(out))) out[0] = 0;
         } else {
+            furi_mutex_release(app->vlock);
             snprintf(out, sizeof(out), "?");
         }
+        if(is_obd) furi_mutex_release(app->vlock);
     }
+
+    // Fault injection (§10).
+    FaultCtx fc = fault_before_tx(&app->faults, (uint32_t)app->sim_ms);
+    if(fc.drop) {
+        out[0] = 0;
+    } else if(fc.nodata) {
+        snprintf(out, sizeof(out), "NO DATA");
+    } else if(fc.truncate_bytes && strlen(out) > fc.truncate_bytes) {
+        out[fc.truncate_bytes] = 0;
+    } else if(fc.mangle && strlen(out) > 2) {
+        out[2] ^= 0xFF;
+    }
+    if(fc.drop || fc.nodata || fc.mangle || fc.truncate_bytes) commlog_fault(&app->comm);
+
     if(out[0]) {
-        obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out));
-        commlog_add(&app->comm, (uint32_t)app->sim_ms, true, (const uint8_t*)out, strlen(out));
-        app->comm.tx_count++;
+        if(is_obd) { // ELM327 prompt
+            size_t l = strlen(out);
+            if(l + 1 < sizeof(out)) {
+                out[l] = '>';
+                out[l + 1] = 0;
+            }
+        }
+        uint32_t t0 = furi_get_tick();
+        if(!obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out))) {
+            commlog_tx_fail(&app->comm);
+        } else {
+            commlog_latency(&app->comm, furi_get_tick() - t0);
+            commlog_add(&app->comm, app->real_ms, true, (const uint8_t*)out, strlen(out));
+            app->comm.tx_count++;
+        }
     }
 }
 
@@ -88,18 +165,85 @@ static int32_t worker(void* ctx) {
 static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
     ObdsimApp* app = ctx;
     RxBuf* b = malloc(sizeof(RxBuf));
+    if(!b) return; // drop on allocation failure
     b->len = n > sizeof(b->data) ? sizeof(b->data) : n;
     memcpy(b->data, d, b->len);
-    furi_message_queue_put(app->rxq, b, FuriWaitForever);
+    // Never block the BLE callback: drop on a full queue.
+    if(furi_message_queue_put(app->rxq, (void**)&b, 0) != FuriStatusOk) free(b);
 }
 
 static void sim_cb(void* ctx) {
     ObdsimApp* app = ctx;
     app->sim_ticks++;
+    app->real_ms += 100;
+
+    // Propagate BLE subscription to the transport gate; on unsubscribe,
+    // discard stale state and re-arm advertising.
+    bool sub = obdsim_svc_is_subscribed(app->svc);
+    if(sub != app->was_sub) {
+        app->was_sub = sub;
+        obdsim_transport_set_subscribed(&app->transport, sub);
+        if(!sub) {
+            obdsim_transport_disconnect(&app->transport);
+            furi_hal_bt_start_advertising();
+        }
+    }
+
     uint32_t dt = 100 * obdsim_mult(app->time_mult_idx);
     app->sim_ms += dt;
-    scenario_apply(&app->vstate, app->scenario, app->sim_ms);
-    vehicle_step(&app->vstate, dt);
+
+    furi_mutex_acquire(app->vlock, FuriWaitForever);
+    if(app->replay_on) {
+        ReplayRow rr;
+        if(replay_step(&app->replay, dt, &rr)) {
+            app->vstate.rpm = (uint16_t)rr.rpm;
+            app->vstate.speed_kmh = (uint8_t)rr.speed;
+            app->vstate.coolant_raw = (uint8_t)(rr.coolant_c + 40);
+            app->vstate.throttle_raw = (uint8_t)(rr.throttle * 255 / 100);
+            app->vstate.maf_raw = (uint16_t)(rr.maf * 100);
+            app->vstate.voltage_mv = (uint16_t)rr.voltage_mv;
+            app->vstate.gear = rr.gear;
+            app->vstate.engine_running = rr.engine_running;
+            app->vstate.ignition_on = rr.engine_running;
+        } else {
+            app->replay_on = false; // EOF
+        }
+    } else {
+        scenario_apply(&app->vstate, app->scenario, app->sim_ms);
+        vehicle_step(&app->vstate, dt);
+    }
+    furi_mutex_release(app->vlock);
+}
+
+static void faults_toggle(ObdsimApp* app) {
+    if(app->cfg.fault_enabled) {
+        fault_disable_all(&app->faults);
+        app->cfg.fault_enabled = 0;
+    } else {
+        fault_init(&app->faults, app->cfg.seed);
+        fault_add(&app->faults, FAULT_MANGLE, FAULT_PERSIST, 0);
+        fault_add(&app->faults, FAULT_NODATA, FAULT_PERIODIC, 10000);
+        app->cfg.fault_enabled = 1;
+    }
+}
+
+static void replay_toggle(ObdsimApp* app) {
+    if(app->replay_on) {
+        app->replay_on = false;
+        return;
+    }
+    ReplayFile* rf = calloc(1, sizeof(ReplayFile));
+    if(!rf) return;
+    rf->f = storage_file_alloc(app->storage);
+    if(!storage_file_open(rf->f, OBSDIM_REPLAY_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        storage_file_close(rf->f);
+        storage_file_free(rf->f);
+        free(rf);
+        return;
+    }
+    replay_init(&app->replay, replay_file_read, replay_file_restart, rf);
+    replay_set_loop(&app->replay, true);
+    app->replay_on = true;
 }
 
 static bool obdsim_input(InputEvent* e, void* ctx) {
@@ -119,13 +263,13 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
 
     if(app->cur_view == 2) return false; // comm log: Back handled above
 
-    if(app->cur_view == 1) { // scenario list
+    if(app->cur_view == 1) { // scenario list + faults + replay
         if(e->key == InputKeyUp && hold) {
             if(app->menu_cursor) app->menu_cursor--;
             return true;
         }
         if(e->key == InputKeyDown && hold) {
-            if(app->menu_cursor + 1 < SCEN_COUNT) app->menu_cursor++;
+            if(app->menu_cursor + 1 < SCEN_COUNT + 2) app->menu_cursor++;
             return true;
         }
         if(e->key == InputKeyLeft && short_) {
@@ -137,7 +281,13 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
             return true;
         }
         if(e->key == InputKeyOk && (short_ || e->type == InputTypeLong)) {
-            app->scenario = (ScenarioId)app->menu_cursor;
+            if(app->menu_cursor < SCEN_COUNT) {
+                app->scenario = (ScenarioId)app->menu_cursor;
+            } else if(app->menu_cursor == SCEN_COUNT) {
+                faults_toggle(app);
+            } else {
+                replay_toggle(app);
+            }
             app->cur_view = 0;
             view_dispatcher_switch_to_view(app->vd, 0);
             return true;
@@ -151,7 +301,9 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
             app->cur_view = 2;
             view_dispatcher_switch_to_view(app->vd, 2);
         } else {
+            furi_mutex_acquire(app->vlock, FuriWaitForever);
             app->vstate.engine_running = !app->vstate.engine_running;
+            furi_mutex_release(app->vlock);
         }
         return true;
     }
@@ -163,11 +315,15 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
     }
     if(app->dash_page == 0) {
         if(e->key == InputKeyUp && hold) {
+            furi_mutex_acquire(app->vlock, FuriWaitForever);
             if(app->vstate.accelerator_raw < 255) app->vstate.accelerator_raw += 10;
+            furi_mutex_release(app->vlock);
             return true;
         }
         if(e->key == InputKeyDown && hold) {
+            furi_mutex_acquire(app->vlock, FuriWaitForever);
             if(app->vstate.accelerator_raw >= 10) app->vstate.accelerator_raw -= 10;
+            furi_mutex_release(app->vlock);
             return true;
         }
     }
@@ -189,6 +345,11 @@ int32_t obdsim_app(void* p) {
     obdsim_transport_set_cmd_cb(&app->transport, on_cmd, app);
     vehicle_init(&app->vstate, &(VehicleConfig){.seed = app->cfg.seed});
     commlog_init(&app->comm);
+    fault_init(&app->faults, app->cfg.seed);
+    app->vlock = furi_mutex_alloc(FuriMutexTypeNormal);
+    obd_ext_load(OBSDIM_EXT_PATH); // raw-map fallback if missing
+
+    app->storage = furi_record_open(RECORD_STORAGE);
 
     app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
     app->worker = furi_thread_alloc();
@@ -205,7 +366,7 @@ int32_t obdsim_app(void* p) {
     app->bt = furi_record_open(RECORD_BT);
     bt_disconnect(app->bt);
     furi_delay_ms(200);
-    app->profile = bt_profile_start(app->bt, obdsim_profile, NULL);
+    app->profile = bt_profile_start(app->bt, obdsim_profile, &app->cfg);
     app->svc = obdsim_profile_get_svc(app->profile);
     obdsim_svc_set_rx_cb(app->svc, ble_rx, app);
     furi_hal_bt_start_advertising();
@@ -229,8 +390,10 @@ int32_t obdsim_app(void* p) {
     view_dispatcher_switch_to_view(app->vd, 0);
     view_dispatcher_run(app->vd);
 
-    // teardown
+    // teardown: stop BLE first so no callback can touch the queue we free.
     app->running = false;
+    obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
+    furi_hal_bt_stop_advertising();
     RxBuf* wake = calloc(1, sizeof(RxBuf));
     furi_message_queue_put(app->rxq, wake, FuriWaitForever);
     furi_thread_join(app->worker);
@@ -239,7 +402,16 @@ int32_t obdsim_app(void* p) {
     furi_timer_free(app->sim_timer);
     furi_message_queue_free(app->rxq);
 
-    obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
+    if(app->replay_on) app->replay_on = false;
+    if(app->replay.ctx) {
+        ReplayFile* rf = app->replay.ctx;
+        storage_file_close(rf->f);
+        storage_file_free(rf->f);
+        free(rf);
+    }
+    furi_record_close(RECORD_STORAGE);
+    furi_mutex_free(app->vlock);
+
     view_dispatcher_remove_view(app->vd, 0);
     view_dispatcher_remove_view(app->vd, 1);
     view_dispatcher_remove_view(app->vd, 2);
