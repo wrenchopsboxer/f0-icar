@@ -69,7 +69,7 @@ static void flush_tx(ObdsimApp* app) {
     const uint8_t* p;
     uint8_t l;
     while(obdsim_transport_tx_pop(&app->transport, &p, &l)) {
-        obdsim_svc_notify(app->svc, p, l);
+        if(app->svc) obdsim_svc_notify(app->svc, p, l);
     }
 }
 
@@ -179,7 +179,7 @@ static void sim_cb(void* ctx) {
 
     // Propagate BLE subscription to the transport gate; on unsubscribe,
     // discard stale state and re-arm advertising.
-    bool sub = obdsim_svc_is_subscribed(app->svc);
+    bool sub = app->svc && obdsim_svc_is_subscribed(app->svc);
     if(sub != app->was_sub) {
         app->was_sub = sub;
         obdsim_transport_set_subscribed(&app->transport, sub);
@@ -375,8 +375,9 @@ int32_t obdsim_app(void* p) {
     bt_disconnect(app->bt);
     furi_delay_ms(200);
     app->profile = bt_profile_start(app->bt, obdsim_profile, &app->cfg);
-    app->svc = obdsim_profile_get_svc(app->profile);
-    obdsim_svc_set_rx_cb(app->svc, ble_rx, app);
+    app->svc = app->profile ? obdsim_profile_get_svc(app->profile) : NULL;
+    if(!app->svc) FURI_LOG_E(TAG, "BLE service unavailable, running sim-only");
+    if(app->svc) obdsim_svc_set_rx_cb(app->svc, ble_rx, app);
     furi_hal_bt_start_advertising();
 
     // GUI
@@ -400,7 +401,7 @@ int32_t obdsim_app(void* p) {
 
     // teardown: stop BLE first so no callback can touch the queue we free.
     app->running = false;
-    obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
+    if(app->svc) obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
     furi_hal_bt_stop_advertising();
     RxBuf* wake = calloc(1, sizeof(RxBuf));
     furi_message_queue_put(app->rxq, wake, FuriWaitForever);

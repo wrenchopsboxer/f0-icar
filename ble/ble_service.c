@@ -113,7 +113,11 @@ static BleEventAckStatus obdsim_svc_event_handler(void* event, void* context) {
 
 ObdsimSvc* obdsim_svc_start(uint16_t svc_uuid, uint16_t notify_uuid, uint16_t write_uuid) {
     ObdsimSvc* svc = &obdsim_svc_instance;
-    furi_check(!svc->running);
+    // Static instance: a relaunch within the same firmware session must not
+    // trip on stale state, so reset instead of asserting.
+    svc->running = false;
+    svc->subscribed = false;
+    svc->rx_cb = NULL;
     if(!svc_uuid) svc_uuid = 0xFFF0;
     if(!notify_uuid) notify_uuid = 0xFFF1;
     if(!write_uuid) write_uuid = 0xFFF2;

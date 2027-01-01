@@ -31,7 +31,8 @@ static void dashboard_draw(Canvas* c, void* ctx) {
     }
 
     canvas_draw_str(
-        c, 2, 20, obdsim_svc_is_subscribed(app->svc) ? "BLE: subscribed" : "BLE: waiting");
+        c, 2, 20,
+        app->svc && obdsim_svc_is_subscribed(app->svc) ? "BLE: subscribed" : "BLE: waiting");
     snprintf(buf, sizeof(buf), "SCEN %s", scenario_name(app->scenario));
     canvas_draw_str(c, 2, 30, buf);
     snprintf(buf, sizeof(buf), "ENG %s  FLT %s", app->vstate.engine_running ? "run" : "off",
