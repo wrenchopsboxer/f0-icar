@@ -253,22 +253,32 @@ static void replay_toggle(ObdsimApp* app) {
     app->replay_on = true;
 }
 
+// Round-robin over the four screens: live -> stats -> menu -> comm log.
+static void obdsim_cycle_view(ObdsimApp* app, int dir) {
+    int idx = app->cur_view == 0 ? app->dash_page : (app->cur_view == 1 ? 2 : 3);
+    idx = (idx + dir + 4) % 4;
+    app->cur_view = idx <= 1 ? 0 : (idx == 2 ? 1 : 2);
+    app->dash_page = idx & 1;
+    view_dispatcher_switch_to_view(app->vd, app->cur_view);
+}
+
 static bool obdsim_input(InputEvent* e, void* ctx) {
     ObdsimApp* app = ctx;
     bool hold = e->type == InputTypePress || e->type == InputTypeRepeat;
     bool short_ = e->type == InputTypeShort;
 
     if(e->key == InputKeyBack && short_) {
-        if(app->cur_view != 0) { // any sub-view -> dashboard
-            app->cur_view = 0;
-            view_dispatcher_switch_to_view(app->vd, 0);
-            return true;
-        }
         view_dispatcher_stop(app->vd);
         return true;
     }
 
-    if(app->cur_view == 2) return false; // comm log: Back handled above
+    if(app->cur_view == 2) { // comm log: cycle scenes; Back exits above
+        if((e->key == InputKeyRight || e->key == InputKeyLeft) && short_) {
+            obdsim_cycle_view(app, e->key == InputKeyRight ? 1 : -1);
+            return true;
+        }
+        return false;
+    }
 
     if(app->cur_view == 1) { // scenario list + faults + replay
         if(e->key == InputKeyUp && hold) {
@@ -335,7 +345,7 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
         }
     }
     if((e->key == InputKeyLeft || e->key == InputKeyRight) && short_) {
-        app->dash_page = (app->dash_page + 1) % 2;
+        obdsim_cycle_view(app, e->key == InputKeyRight ? 1 : -1);
         return true;
     }
     return false;
