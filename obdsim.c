@@ -169,7 +169,7 @@ static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
     b->len = n > sizeof(b->data) ? sizeof(b->data) : n;
     memcpy(b->data, d, b->len);
     // Never block the BLE callback: drop on a full queue.
-    if(furi_message_queue_put(app->rxq, (void**)&b, 0) != FuriStatusOk) free(b);
+    if(furi_message_queue_put(app->rxq, b, 0) != FuriStatusOk) free(b);
 }
 
 static void sim_cb(void* ctx) {
