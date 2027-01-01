@@ -387,6 +387,10 @@ int32_t obdsim_app(void* p) {
     app->dashboard = dashboard_alloc();
     app->menu = menu_alloc();
     app->commlog = communication_log_alloc();
+    // Draw callbacks receive the view model, not the context: hand them the app.
+    *(ObdsimApp**)view_get_model(app->dashboard) = app;
+    *(ObdsimApp**)view_get_model(app->menu) = app;
+    *(ObdsimApp**)view_get_model(app->commlog) = app;
     view_set_context(app->dashboard, app);
     view_set_context(app->menu, app);
     view_set_context(app->commlog, app);

@@ -11,8 +11,8 @@
 // dashboard.
 #define MENU_ROWS (SCEN_COUNT + 2) // scenarios + faults + replay
 
-static void menu_draw(Canvas* c, void* ctx) {
-    ObdsimApp* app = ctx;
+static void menu_draw(Canvas* c, void* model) {
+    ObdsimApp* app = *(ObdsimApp**)model;
     canvas_clear(c);
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, 2, 9, "Menu");
@@ -47,6 +47,7 @@ static void menu_draw(Canvas* c, void* ctx) {
 
 View* menu_alloc(void) {
     View* v = view_alloc();
+    view_allocate_model(v, ViewModelTypeLockFree, sizeof(ObdsimApp*));
     view_set_draw_callback(v, menu_draw);
     return v;
 }

@@ -6,8 +6,8 @@
 #include "../commlog.h"
 #include "../obdsim.h"
 
-static void commlog_draw(Canvas* c, void* ctx) {
-    ObdsimApp* app = ctx;
+static void commlog_draw(Canvas* c, void* model) {
+    ObdsimApp* app = *(ObdsimApp**)model;
     CommLog* l = &app->comm;
     canvas_clear(c);
     canvas_set_font(c, FontPrimary);
@@ -39,6 +39,7 @@ static void commlog_draw(Canvas* c, void* ctx) {
 
 View* communication_log_alloc(void) {
     View* v = view_alloc();
+    view_allocate_model(v, ViewModelTypeLockFree, sizeof(ObdsimApp*));
     view_set_draw_callback(v, commlog_draw);
     return v;
 }

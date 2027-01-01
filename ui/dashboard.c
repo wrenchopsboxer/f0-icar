@@ -5,8 +5,8 @@
 
 #include "../obdsim.h"
 
-static void dashboard_draw(Canvas* c, void* ctx) {
-    ObdsimApp* app = ctx;
+static void dashboard_draw(Canvas* c, void* model) {
+    ObdsimApp* app = *(ObdsimApp**)model;
     canvas_clear(c);
     canvas_set_font(c, FontPrimary);
     canvas_draw_str(c, 2, 9, app->dash_page ? "OBDsim stats" : "OBDsim");
@@ -48,6 +48,7 @@ static void dashboard_draw(Canvas* c, void* ctx) {
 
 View* dashboard_alloc(void) {
     View* v = view_alloc();
+    view_allocate_model(v, ViewModelTypeLockFree, sizeof(ObdsimApp*));
     view_set_draw_callback(v, dashboard_draw);
     return v;
 }

@@ -38,6 +38,7 @@ struct ObdsimSvc {
     ObdsimRxCallback rx_cb;
     void* rx_ctx;
     uint8_t notify_buf[OBD_SIM_NOTIFY_BUF];
+    uint16_t notify_len;
     bool subscribed;
     bool running;
 };
@@ -45,27 +46,20 @@ struct ObdsimSvc {
 static ObdsimSvc obdsim_svc_instance;
 static const uint8_t obdsim_rx_seed[8] = {0};
 
-// CCCD so a central can subscribe to the notify characteristic; without it
-// ble_gatt_characteristic_init adds no descriptor and subscription never fires.
-// data_callback.fn is mandatory: gatt.c calls it unconditionally when adding
-// the descriptor (NULL fn = jump to address 0 = hang).
-static uint8_t obdsim_cccd_val[2] = {0};
-static bool obdsim_cccd_data_cb(const void* ctx, const uint8_t** data, uint16_t* len) {
-    UNUSED(ctx);
-    *data = obdsim_cccd_val;
-    *len = sizeof(obdsim_cccd_val);
+// ST's aci_gatt_add_char auto-allocates the 0x2902 CCCD for CHAR_PROP_NOTIFY
+// chars at handle+2, so no explicit descriptor_params may be passed (a second
+// CCCD is rejected with INVALID_OPERATION 0x62). Notify data is variable
+// length, so the char uses a callback that hands back the current payload.
+static bool obdsim_notify_data_cb(const void* ctx, const uint8_t** data, uint16_t* len) {
+    const ObdsimSvc* svc = ctx;
+    if(!*data) { // add time: report max size
+        *len = OBD_SIM_NOTIFY_BUF;
+        return false;
+    }
+    *data = svc->notify_buf;
+    *len = svc->notify_len;
     return false; // ownership stays with us
 }
-static BleGattCharacteristicDescriptorParams obdsim_cccd = {
-    .uuid.Char_UUID_16 = CHAR_CLIENT_CONFIG_DESC_UUID,
-    .data_callback = {.fn = obdsim_cccd_data_cb, .context = NULL},
-    .uuid_type = UUID_TYPE_16,
-    .max_length = 2,
-    .security_permissions = ATTR_PERMISSION_NONE,
-    .access_permissions = ATTR_PERMISSION_NONE,
-    .gatt_evt_mask = GATT_NOTIFY_ATTRIBUTE_WRITE,
-    .is_variable = 0,
-};
 
 // Mutable so obdsim_svc_start can apply configured UUIDs.
 static BleGattCharacteristicParams obdsim_chars[2] = {
@@ -80,10 +74,10 @@ static BleGattCharacteristicParams obdsim_chars[2] = {
            .security_permissions = ATTR_PERMISSION_NONE,
            .gatt_evt_mask = GATT_NOTIFY_ATTRIBUTE_WRITE},
     [1] = {.name = "Notify",
-           .descriptor_params = &obdsim_cccd,
-           .data.fixed = {.ptr = obdsim_svc_instance.notify_buf, .length = OBD_SIM_NOTIFY_BUF},
+           .descriptor_params = NULL,
+           .data.callback = {.fn = obdsim_notify_data_cb, .context = &obdsim_svc_instance},
            .uuid.Char_UUID_16 = 0xFFF1,
-           .data_prop_type = FlipperGattCharacteristicDataFixed,
+           .data_prop_type = FlipperGattCharacteristicDataCallback,
            .is_variable = CHAR_VALUE_LEN_VARIABLE,
            .uuid_type = UUID_TYPE_16,
            .char_properties = CHAR_PROP_NOTIFY,
@@ -187,5 +181,6 @@ bool obdsim_svc_notify(ObdsimSvc* svc, const uint8_t* data, uint16_t len) {
     furi_check(svc && data);
     if(!svc->running || len > OBD_SIM_NOTIFY_BUF) return false;
     memcpy(svc->notify_buf, data, len);
-    return ble_gatt_characteristic_update(svc->svc_handle, &svc->notify_char, svc->notify_buf);
+    svc->notify_len = len;
+    return ble_gatt_characteristic_update(svc->svc_handle, &svc->notify_char, NULL);
 }
