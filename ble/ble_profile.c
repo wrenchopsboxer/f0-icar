@@ -18,6 +18,7 @@ typedef struct {
 
 static FuriHalBleProfileBase* obdsim_profile_start(FuriHalBleProfileParams params) {
     const ObdsimConfig* cfg = params;
+    FURI_LOG_I(TAG, "start enter");
     ObdsimProfile* profile = malloc(sizeof(ObdsimProfile));
     profile->base.config = obdsim_profile;
     profile->svc =

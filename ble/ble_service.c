@@ -126,16 +126,22 @@ ObdsimSvc* obdsim_svc_start(uint16_t svc_uuid, uint16_t notify_uuid, uint16_t wr
 
     // Register the event handler first: the ACI GATT adds below are
     // synchronous round-trips whose completion events need a handler.
+    FURI_LOG_I(TAG, "reg handler");
     svc->event_handler = ble_event_dispatcher_register_svc_handler(obdsim_svc_event_handler, svc);
 
     Service_UUID_t svc_uuid_t;
     svc_uuid_t.Service_UUID_16 = svc_uuid;
+    FURI_LOG_I(TAG, "adding svc");
     if(!ble_gatt_service_add(UUID_TYPE_16, &svc_uuid_t, PRIMARY_SERVICE, 6, &svc->svc_handle)) {
         FURI_LOG_E(TAG, "failed to add service");
         return NULL;
     }
+    FURI_LOG_I(TAG, "svc added h=%u", svc->svc_handle);
+    FURI_LOG_I(TAG, "adding write char");
     ble_gatt_characteristic_init(svc->svc_handle, &obdsim_chars[0], &svc->write_char);
+    FURI_LOG_I(TAG, "adding notify char");
     ble_gatt_characteristic_init(svc->svc_handle, &obdsim_chars[1], &svc->notify_char);
+    FURI_LOG_I(TAG, "chars added");
     svc->subscribed = false;
     svc->rx_cb = NULL;
     svc->running = true;
