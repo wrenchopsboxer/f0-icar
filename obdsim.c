@@ -132,12 +132,11 @@ static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
         FURI_LOG_W(TAG, "RX queue full");
 }
 
-static void refresh_dashboard(void* ctx) {
+static void refresh_view(void* ctx) {
     ObdsimApp* app = ctx;
-    if(app->cur_view == 0) {
-        view_get_model(app->dashboard);
-        view_commit_model(app->dashboard, true);
-    }
+    // Commit whichever view is active so cursor/stats/log changes redraw.
+    View* v = app->cur_view == 1 ? app->menu : (app->cur_view == 2 ? app->commlog : app->dashboard);
+    view_commit_model(v, true);
 }
 
 static void sim_cb(void* ctx) {
@@ -380,7 +379,7 @@ int32_t obdsim_app(void* p) {
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, 0);
     view_dispatcher_set_event_callback_context(app->vd, app);
-    view_dispatcher_set_tick_event_callback(app->vd, refresh_dashboard, furi_ms_to_ticks(200));
+    view_dispatcher_set_tick_event_callback(app->vd, refresh_view, furi_ms_to_ticks(200));
     view_dispatcher_run(app->vd);
 
     // teardown: stop BLE first so no callback can touch the queue we free.
