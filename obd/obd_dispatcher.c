@@ -11,7 +11,7 @@ static const char HEX[] = "0123456789ABCDEF";
 
 static ObdEcuConfig ecu_cfg = {
     .functional = 0x7DF,
-    .physical = {0x7E0, 0x7E8, 0x7E1, 0x7E9, 0},
+    .physical = {0x7E0, 0x7E8, 0x7E1, 0x7E9, 0x7A3},
 };
 
 void obd_set_ecu_config(const ObdEcuConfig* cfg) {
@@ -23,7 +23,7 @@ void obd_set_ecu_config(const ObdEcuConfig* cfg) {
         ecu_cfg.physical[1] = 0x7E8;
         ecu_cfg.physical[2] = 0x7E1;
         ecu_cfg.physical[3] = 0x7E9;
-        ecu_cfg.physical[4] = 0;
+        ecu_cfg.physical[4] = 0x7A3;
     }
 }
 
@@ -74,8 +74,13 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
     if(cap == 0) return false;
     const Elm327Config* cfg = req->cfg;
 
+    // 7A3 targets the simulated TCM. Its response is on 7AB.
+    bool tcm = req->rx_id == 0x7A3 && !req->functional;
+    if(tcm && cfg && cfg->rx_filter != 0x1FFFFFFFu && cfg->rx_filter != 0x7AB)
+        return false;
+
     // ATCRA receive filter: drop requests whose id has bits outside the mask.
-    if(cfg && (req->rx_id & ~cfg->rx_filter) != 0) return false;
+    if(!tcm && cfg && (req->rx_id & ~cfg->rx_filter) != 0) return false;
 
     // ECU addressing: only known functional or physical ids are answered.
     bool functional = req->functional || req->rx_id == ecu_cfg.functional;
@@ -102,7 +107,15 @@ bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t c
 
     bool spaces = cfg && cfg->spaces;
 
-    if(req->mode == 0x04) {
+    if(tcm) {
+        if(!v || req->mode != 0x22 || req->rid != 0x10D2) return false;
+        // Simulator stores C + 40. Tamagochi expects C + 50 for this DID.
+        unsigned raw = (unsigned)v->cvt_temp_raw + 10;
+        uint8_t payload[] = {0x62, 0x10, 0xD2, raw > 255 ? 255 : (uint8_t)raw};
+        if(cfg && cfg->headers)
+            len += app(out, len, cap, spaces ? "7AB 04 " : "7AB04");
+        len = hexbytes(out, len, cap, payload, sizeof(payload), spaces);
+    } else if(req->mode == 0x04) {
         if(v) obd_dtc_clear(v);
         len += app(out, len, cap, "44");
     } else if(req->mode == 0x03 || req->mode == 0x07 || req->mode == 0x0A) {

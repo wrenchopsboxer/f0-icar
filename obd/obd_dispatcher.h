@@ -20,7 +20,7 @@ typedef struct {
 // not answered (e.g. functional addressing of an unsupported mode).
 bool obd_dispatch(const ObdRequest* req, const void* vstate, char* out, size_t cap);
 
-// Configurable ECU ids. Defaults: functional 0x7DF, physical 7E0/7E8/7E1/7E9.
+// Configurable ECU ids. Defaults: functional 0x7DF, physical 7E0/7E8/7E1/7E9/7A3.
 typedef struct {
     uint16_t functional;
     uint16_t physical[5];

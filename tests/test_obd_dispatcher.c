@@ -85,5 +85,24 @@ int test_obd_dispatcher(void) {
     assert(obd_dispatch(&r, &st, out, sizeof(out)));
     assert(has(out, "NO DATA"));
 
+    // Tamagochi switches from standard polling to the simulated TCM.
+    r.rx_id = 0x7A3;
+    r.rid = 0x10D2;
+    cfg.rx_filter = 0x7AB;
+    cfg.headers = true;
+    cfg.spaces = false;
+    cfg.linefeed_crlf = false;
+    st.cvt_temp_raw = 70 + 40;
+    assert(obd_dispatch(&r, &st, out, sizeof(out)));
+    assert(strcmp(out, "7AB046210D278\n") == 0);
+    cfg.spaces = true;
+    st.cvt_temp_raw = 125 + 40;
+    assert(obd_dispatch(&r, &st, out, sizeof(out)));
+    assert(strcmp(out, "7AB 04 62 10 D2 AF\n") == 0);
+    cfg.rx_filter = 0x7E9;
+    assert(!obd_dispatch(&r, &st, out, sizeof(out)));
+    cfg.rx_filter = 0x7AB;
+    r.rid = 0x1234;
+    assert(!obd_dispatch(&r, &st, out, sizeof(out)));
     return 0;
 }

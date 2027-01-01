@@ -13,9 +13,8 @@
 #include "ble/ble_profile.h"
 #include "ble/ble_service.h"
 #include "elm327/elm327.h"
-#include "elm327/elm327_commands.h"
-#include "obd/obd_dispatcher.h"
 #include "obd/obd_extended.h"
+#include "obdsim_cmd.h"
 #include "ui/communication_log.h"
 #include "ui/dashboard.h"
 #include "ui/menu.h"
@@ -80,43 +79,10 @@ static void on_cmd(const char* cmd, void* ctx) {
     commlog_add(&app->comm, app->real_ms, false, (const uint8_t*)cmd, strlen(cmd));
     app->comm.rx_count++;
     char out[256];
-    bool is_obd = false;
 
     furi_mutex_acquire(app->vlock, FuriWaitForever);
-    app->transport.elm.voltage_mv = app->vstate.voltage_mv;
-    if(strncmp(cmd, "AT", 2) == 0) {
-        furi_mutex_release(app->vlock);
-        elm327_handle_at(&app->transport.elm, cmd, out, sizeof(out));
-    } else {
-        size_t n = strlen(cmd);
-        is_obd = n == 4 || n == 6;
-        if(is_obd) {
-            for(size_t i = 0; i < n; i++) {
-                char c = cmd[i];
-                if(!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'))) is_obd = false;
-            }
-        }
-        if(is_obd) {
-            unsigned m = strtoul(cmd, NULL, 16);
-            ObdRequest r = {
-                .mode = (uint8_t)((m >> (n == 6 ? 16 : 8)) & 0xFF),
-                .pid = (uint8_t)((m >> (n == 6 ? 8 : 0)) & 0xFF),
-                .rid = (uint16_t)(m & 0xFFFF),
-                .rx_id = 0x7E8,
-                .functional = false,
-                .cfg = &app->transport.elm.cfg,
-            };
-            // ATSH sets the transmit header; use it as the target ECU id.
-            if(app->transport.elm.cfg.can_header[0]) {
-                r.rx_id = (uint16_t)strtoul(app->transport.elm.cfg.can_header, NULL, 16);
-            }
-            if(!obd_dispatch(&r, &app->vstate, out, sizeof(out))) out[0] = 0;
-        } else {
-            furi_mutex_release(app->vlock);
-            snprintf(out, sizeof(out), "?");
-        }
-        if(is_obd) furi_mutex_release(app->vlock);
-    }
+    obdsim_handle_cmd(&app->transport, &app->vstate, cmd, out, sizeof(out));
+    furi_mutex_release(app->vlock);
 
     // Fault injection (§10).
     FaultCtx fc = fault_before_tx(&app->faults, (uint32_t)app->sim_ms);
@@ -132,13 +98,6 @@ static void on_cmd(const char* cmd, void* ctx) {
     if(fc.drop || fc.nodata || fc.mangle || fc.truncate_bytes) commlog_fault(&app->comm);
 
     if(out[0]) {
-        if(is_obd) { // ELM327 prompt
-            size_t l = strlen(out);
-            if(l + 1 < sizeof(out)) {
-                out[l] = '>';
-                out[l + 1] = 0;
-            }
-        }
         uint32_t t0 = furi_get_tick();
         if(!obdsim_transport_notify(&app->transport, (const uint8_t*)out, strlen(out))) {
             commlog_tx_fail(&app->comm);
