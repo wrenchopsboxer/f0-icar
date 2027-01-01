@@ -142,7 +142,8 @@ ObdsimSvc* obdsim_svc_start(uint16_t svc_uuid, uint16_t notify_uuid, uint16_t wr
     Service_UUID_t svc_uuid_t;
     svc_uuid_t.Service_UUID_16 = svc_uuid;
     FURI_LOG_I(TAG, "adding svc");
-    if(!ble_gatt_service_add(UUID_TYPE_16, &svc_uuid_t, PRIMARY_SERVICE, 6, &svc->svc_handle)) {
+    // 8 records: 6 attributes + headroom; 6 returned OUT_OF_MEMORY (0x98) on the CCCD.
+    if(!ble_gatt_service_add(UUID_TYPE_16, &svc_uuid_t, PRIMARY_SERVICE, 8, &svc->svc_handle)) {
         FURI_LOG_E(TAG, "failed to add service");
         return NULL;
     }
