@@ -52,7 +52,7 @@ static const uint8_t obdsim_rx_seed[8] = {0};
 // length, so the char uses a callback that hands back the current payload.
 static bool obdsim_notify_data_cb(const void* ctx, const uint8_t** data, uint16_t* len) {
     const ObdsimSvc* svc = ctx;
-    if(!*data) { // add time: report max size
+    if(!data) { // add time: gatt.c passes a NULL data ptr, not a pointer to one
         *len = OBD_SIM_NOTIFY_BUF;
         return false;
     }
