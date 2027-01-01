@@ -381,7 +381,6 @@ int32_t obdsim_app(void* p) {
     furi_hal_bt_start_advertising();
 
     // GUI
-    FURI_LOG_I(TAG, "bt done, gui next");
     app->gui = furi_record_open(RECORD_GUI);
     app->vd = view_dispatcher_alloc();
     app->dashboard = dashboard_alloc();
@@ -402,7 +401,6 @@ int32_t obdsim_app(void* p) {
     view_dispatcher_add_view(app->vd, 2, app->commlog);
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, 0);
-    FURI_LOG_I(TAG, "views up, entering run loop");
     view_dispatcher_run(app->vd);
 
     // teardown: stop BLE first so no callback can touch the queue we free.

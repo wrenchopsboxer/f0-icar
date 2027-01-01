@@ -22,7 +22,8 @@ installing `dist/obdsim.fap`.
 
 ## App behaviour
 
-- [ ] Dashboard shows RPM/SPD/ECT/BAT and updates at 10 Hz.
+- [x] Dashboard shows RPM/SPD/ECT/BAT and updates at 10 Hz. (Verified on
+      device 2027-01-01: live idle RPM 803, ECT 89C, BAT 14.0 V.)
 - [ ] Up/Down ramps accelerator; OK toggles engine; OK-long opens menu.
 - [ ] Time multiplier changes sim speed only (BLE timeouts stay real-time).
 - [ ] Comm log view (menu -> Right) shows RX/TX and counters.
@@ -46,6 +47,23 @@ installing `dist/obdsim.fap`.
 
 ## Firmware
 
-- [ ] Unleashed API version recorded (currently `unlshd-098`, API 88.39,
-      target 7).
+- [x] Unleashed API version recorded (device runs `unlshd-099e`; built against
+      API 88.39, target 7 — loads fine).
 - [ ] `bt_profile_restore_default` restores the stock profile on exit.
+
+## Bring-up log (2027-01-01, unlshd-099e)
+
+Launch path verified end-to-end on device after six fixes:
+
+1. Worker stack 2K -> 4K (`on_cmd` + `elm327_handle_at` frames).
+2. `ble_rx` queued a stack address instead of the heap buffer.
+3. GATT event handler must be registered before the ACI adds.
+4. Draw callbacks receive the view *model*, not the context — models now hold
+   the app pointer (was a NULL deref on first draw).
+5. ST auto-adds the CCCD at `handle+2` for notify chars — no explicit
+   descriptor (a second one is rejected 0x62; at 6 records it was 0x98).
+6. The notify data callback gets a NULL `data` ptr at add time — test the
+   pointer, not `*data`.
+
+Remaining on-device: central-side checks (discoverability, subscribe,
+notifications, MTU, reconnect) and the ELM327/OBD and menu items above.
