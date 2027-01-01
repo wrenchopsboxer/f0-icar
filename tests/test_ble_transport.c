@@ -1,4 +1,5 @@
 #include "ble/ble_transport.h"
+#include "elm327/elm327_commands.h"
 #include <assert.h>
 #include <string.h>
 
@@ -16,6 +17,23 @@ int test_ble_transport(void) {
     ObdsimTransport t;
     obdsim_transport_init(&t, 23);
     obdsim_transport_set_cmd_cb(&t, cmd_cb, NULL);
+
+    // Exercise the default echo and subsequent adapter settings in wire order.
+    ObdsimTransport adapter;
+    obdsim_transport_init(&adapter, 23);
+    obdsim_transport_set_cmd_cb(&adapter, cmd_cb, NULL);
+    const char* commands[] = {"ATI\r", "ATZ\r", "ATE0\r", "ATL0\r", "ATS0\r", "ATH1\r",
+                              "ATSP6\r", "ATSH7E1\r", "ATCRA7E9\r", "ATI\r"};
+    const char* replies[] = {"ATI\rELM327 v2.3\r\n>", "ATZ\rELM327 v2.3\r\n>", "OK\r\n>",
+                             "OK\n>", "OK\n>", "OK\n>", "OK\n>", "OK\n>", "OK\n>", "ELM327 v2.3\n>"};
+    for(size_t i = 0; i < sizeof(commands) / sizeof(*commands); ++i) {
+        char out[128];
+        last_cmd[0] = 0;
+        feed(&adapter, commands[i]);
+        assert(last_cmd[0]);
+        assert(elm327_handle_at(&adapter.elm, last_cmd, out, sizeof(out)));
+        assert(strcmp(out, replies[i]) == 0);
+    }
 
     // fragmented command reassembly across writes
     feed(&t, "AT");

@@ -152,24 +152,33 @@ static void on_cmd(const char* cmd, void* ctx) {
 
 static int32_t worker(void* ctx) {
     ObdsimApp* app = ctx;
-    while(app->running) {
-        RxBuf* b;
-        furi_message_queue_get(app->rxq, (void**)&b, FuriWaitForever);
-        obdsim_transport_rx(&app->transport, b->data, b->len);
+    for(;;) {
+        RxBuf b;
+        if(furi_message_queue_get(app->rxq, &b, FuriWaitForever) != FuriStatusOk) continue;
+        if(!b.len) break;
+        if(!app->running) continue;
+        obdsim_transport_rx(&app->transport, b.data, b.len);
         flush_tx(app);
-        free(b);
     }
     return 0;
 }
 
 static void ble_rx(const uint8_t* d, uint16_t n, void* ctx) {
     ObdsimApp* app = ctx;
-    RxBuf* b = malloc(sizeof(RxBuf));
-    if(!b) return; // drop on allocation failure
-    b->len = n > sizeof(b->data) ? sizeof(b->data) : n;
-    memcpy(b->data, d, b->len);
+    RxBuf b = {.len = n};
+    if(!n || n > sizeof(b.data)) return;
+    memcpy(b.data, d, n);
     // Never block the BLE callback: drop on a full queue.
-    if(furi_message_queue_put(app->rxq, b, 0) != FuriStatusOk) free(b);
+    if(furi_message_queue_put(app->rxq, &b, 0) != FuriStatusOk)
+        FURI_LOG_W(TAG, "RX queue full");
+}
+
+static void refresh_dashboard(void* ctx) {
+    ObdsimApp* app = ctx;
+    if(app->cur_view == 0) {
+        view_get_model(app->dashboard);
+        view_commit_model(app->dashboard, true);
+    }
 }
 
 static void sim_cb(void* ctx) {
@@ -368,7 +377,7 @@ int32_t obdsim_app(void* p) {
 
     app->storage = furi_record_open(RECORD_STORAGE);
 
-    app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
+    app->rxq = furi_message_queue_alloc(16, sizeof(RxBuf));
     app->worker = furi_thread_alloc();
     furi_thread_set_name(app->worker, "ObdsimWorker");
     furi_thread_set_stack_size(app->worker, 4096); // on_cmd + elm327_handle_at frames
@@ -411,14 +420,16 @@ int32_t obdsim_app(void* p) {
     view_dispatcher_add_view(app->vd, 2, app->commlog);
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, 0);
+    view_dispatcher_set_event_callback_context(app->vd, app);
+    view_dispatcher_set_tick_event_callback(app->vd, refresh_dashboard, furi_ms_to_ticks(200));
     view_dispatcher_run(app->vd);
 
     // teardown: stop BLE first so no callback can touch the queue we free.
     app->running = false;
     if(app->svc) obdsim_svc_set_rx_cb(app->svc, NULL, NULL);
     furi_hal_bt_stop_advertising();
-    RxBuf* wake = calloc(1, sizeof(RxBuf));
-    furi_message_queue_put(app->rxq, wake, FuriWaitForever);
+    RxBuf wake = {0};
+    furi_message_queue_put(app->rxq, &wake, FuriWaitForever);
     furi_thread_join(app->worker);
     furi_thread_free(app->worker);
     furi_timer_stop(app->sim_timer);

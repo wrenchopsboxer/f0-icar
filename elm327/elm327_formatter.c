@@ -12,18 +12,12 @@ void elm327_format(const Elm327Session* s, const char* body, char* out, size_t c
     size_t len = 0;
     out[0] = 0;
 
-    if(s->cfg.echo) append(out, cap, &len, s->command, strlen(s->command));
-    if(s->cfg.headers) append(out, cap, &len, "HEADER:", 7);
-
-    if(s->cfg.spaces) {
-        append(out, cap, &len, body, strlen(body));
-    } else {
-        // ATS0: strip spaces from the body payload only.
-        for(const char* p = body; *p && len < cap - 1; p++) {
-            if(*p != ' ') out[len++] = *p;
-        }
-        out[len] = 0;
+    if(s->cfg.echo) {
+        append(out, cap, &len, s->command, strlen(s->command));
+        append(out, cap, &len, "\r", 1);
     }
+    // ATH and ATS apply to vehicle frames. Keep adapter text intact.
+    append(out, cap, &len, body, strlen(body));
 
     if(s->cfg.linefeed_crlf) {
         append(out, cap, &len, "\r\n", 2);

@@ -22,7 +22,7 @@ int test_elm327_formatter(void) {
     Elm327Session a = mk(NULL);
     a.cfg.echo = true;
     elm327_format(&a, "OK", out, sizeof(out));
-    assert(has(out, "ATZ"));
+    assert(strcmp(out, "ATZ\rOK\r\n>") == 0);
 
     // echo off -> no command prefix
     Elm327Session b = mk(NULL);
@@ -32,12 +32,12 @@ int test_elm327_formatter(void) {
     assert(!has(out, "ATZ"));
     assert(has(out, "OK"));
 
-    // headers on -> HEADER: marker present
+    // ATH1 leaves adapter acknowledgements intact
     Elm327Session c = mk(NULL);
     c.cfg.echo = false;
     c.cfg.headers = true;
     elm327_format(&c, "OK", out, sizeof(out));
-    assert(has(out, "HEADER:"));
+    assert(strcmp(out, "OK\r\n>") == 0);
 
     // headers off -> no marker
     Elm327Session d = mk(NULL);
@@ -54,14 +54,13 @@ int test_elm327_formatter(void) {
     elm327_format(&e, "AB CD", out, sizeof(out));
     assert(has(out, "AB CD"));
 
-    // spaces off -> body spaces stripped
+    // ATS0 preserves spaces in adapter text
     Elm327Session f = mk(NULL);
     f.cfg.echo = false;
     f.cfg.headers = false;
     f.cfg.spaces = false;
     elm327_format(&f, "AB CD", out, sizeof(out));
-    assert(has(out, "ABCD"));
-    assert(!has(out, "AB CD"));
+    assert(has(out, "AB CD"));
 
     // ATL1 -> CRLF then prompt
     Elm327Session g = mk(NULL);

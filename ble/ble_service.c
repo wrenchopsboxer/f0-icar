@@ -44,7 +44,7 @@ struct ObdsimSvc {
 };
 
 static ObdsimSvc obdsim_svc_instance;
-static const uint8_t obdsim_rx_seed[8] = {0};
+static const uint8_t obdsim_rx_seed[64] = {0};
 
 // ST's aci_gatt_add_char auto-allocates the 0x2902 CCCD for CHAR_PROP_NOTIFY
 // chars at handle+2, so no explicit descriptor_params may be passed (a second
