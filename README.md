@@ -47,6 +47,11 @@ ufbt launch
 The app needs the Bluetooth record (`requires = ["bt"]`), which the stock
 Unleashed firmware provides; no custom firmware or patching is required.
 
+On another Mac you can also install with qFlipper (`brew install --cask
+qflipper`) over USB, or just copy the FAP to the Flipper's USB drive at
+`apps/obdsim/`. Close qFlipper before `ufbt launch` — both use the same USB
+interface.
+
 ## Use
 
 - Connect a BLE client to `IOS-Vlink` (service 0xFFF0, notify 0xFFF1, write
