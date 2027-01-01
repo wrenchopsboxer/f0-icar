@@ -47,8 +47,18 @@ static const uint8_t obdsim_rx_seed[8] = {0};
 
 // CCCD so a central can subscribe to the notify characteristic; without it
 // ble_gatt_characteristic_init adds no descriptor and subscription never fires.
+// data_callback.fn is mandatory: gatt.c calls it unconditionally when adding
+// the descriptor (NULL fn = jump to address 0 = hang).
+static uint8_t obdsim_cccd_val[2] = {0};
+static bool obdsim_cccd_data_cb(const void* ctx, const uint8_t** data, uint16_t* len) {
+    UNUSED(ctx);
+    *data = obdsim_cccd_val;
+    *len = sizeof(obdsim_cccd_val);
+    return false; // ownership stays with us
+}
 static BleGattCharacteristicDescriptorParams obdsim_cccd = {
     .uuid.Char_UUID_16 = CHAR_CLIENT_CONFIG_DESC_UUID,
+    .data_callback = {.fn = obdsim_cccd_data_cb, .context = NULL},
     .uuid_type = UUID_TYPE_16,
     .max_length = 2,
     .security_permissions = ATTR_PERMISSION_NONE,
