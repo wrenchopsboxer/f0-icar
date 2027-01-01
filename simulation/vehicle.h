@@ -20,6 +20,15 @@ typedef struct {
     uint8_t ambient_raw;       // ambient temp degC + 40
     uint16_t voltage_mv;       // battery voltage, mV
     uint16_t charge_mv;        // charging voltage, mV
+    float coolant_c;           // fractional coolant temp, degC (output boundary rounds)
+    float oil_c;               // fractional oil temp, degC
+    float cvt_c;               // fractional CVT fluid temp, degC
+    float cool_target_c;       // scene-driven coolant target, degC
+    float oil_target_c;        // scene-driven oil target, degC
+    float cvt_target_c;        // scene-driven CVT target, degC
+    uint16_t charge_target_mv; // scene-driven charging target, mV
+    uint32_t scene_ms;         // elapsed time in the current scene, ms
+    bool cranking;             // cold-start cranking phase
     uint16_t fuel_level_raw;   // fuel level 0..255
     uint32_t fuel_consumed_ml; // fuel consumed, ml
     uint16_t maf_raw;          // MAF g/s * 100

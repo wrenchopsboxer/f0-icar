@@ -20,8 +20,6 @@ static void dashboard_draw(Canvas* c, void* model) {
         snprintf(buf, sizeof(buf), "faults %u ov %u", (unsigned)app->comm.faults,
                  (unsigned)app->comm.overflows);
         canvas_draw_str(c, 2, 30, buf);
-        snprintf(buf, sizeof(buf), "x%u time", obdsim_mult(app->time_mult_idx));
-        canvas_draw_str(c, 2, 40, buf);
         if(app->replay_on) {
             snprintf(buf, sizeof(buf), "replay %u%%", (unsigned)replay_progress(&app->replay));
             canvas_draw_str(c, 2, 48, buf);
@@ -30,19 +28,23 @@ static void dashboard_draw(Canvas* c, void* model) {
         return;
     }
 
-    canvas_draw_str(
-        c, 2, 20,
-        app->svc && obdsim_svc_is_subscribed(app->svc) ? "BLE: subscribed" : "BLE: waiting");
-    snprintf(buf, sizeof(buf), "SCEN %s", scenario_name(app->scenario));
-    canvas_draw_str(c, 2, 30, buf);
+    canvas_draw_str(c, 2, 20,
+                    app->svc && obdsim_svc_is_subscribed(app->svc) ? "BLE: subscribed"
+                                                                   : "BLE: waiting");
+    snprintf(buf, sizeof(buf), "SCEN %s %us", scenario_name(app->scenario),
+             (unsigned)(app->vstate.scene_ms / 1000));
+    canvas_draw_str(c, 2, 28, buf);
     snprintf(buf, sizeof(buf), "ENG %s  FLT %s", app->vstate.engine_running ? "run" : "off",
              fault_active(&app->faults) ? "on" : "off");
-    canvas_draw_str(c, 2, 40, buf);
+    canvas_draw_str(c, 2, 36, buf);
     snprintf(buf, sizeof(buf), "RPM %u  SPD %u", app->vstate.rpm, app->vstate.speed_kmh);
-    canvas_draw_str(c, 2, 50, buf);
+    canvas_draw_str(c, 2, 44, buf);
+    snprintf(buf, sizeof(buf), "ECT %d OIL %d CVT %d", app->vstate.coolant_raw - 40,
+             app->vstate.oil_temp_raw - 40, app->vstate.cvt_temp_raw - 40);
+    canvas_draw_str(c, 2, 52, buf);
     snprintf(
-        buf, sizeof(buf), "ECT %dC  BAT %u.%03uV", app->vstate.coolant_raw - 40,
-        app->vstate.voltage_mv / 1000, app->vstate.voltage_mv % 1000);
+        buf, sizeof(buf), "BAT %u.%03uV", app->vstate.voltage_mv / 1000,
+        app->vstate.voltage_mv % 1000);
     canvas_draw_str(c, 2, 60, buf);
 }
 

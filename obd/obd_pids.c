@@ -47,7 +47,7 @@ static void enc_04(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_05(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)(st->coolant_raw - 40));
+    w1(out, len, st->coolant_raw); // field stores degC + 40; send directly
 }
 
 static void enc_06(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -75,7 +75,7 @@ static void enc_0E(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_0F(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)(st->intake_temp_raw - 40));
+    w1(out, len, st->intake_temp_raw);
 }
 
 static void enc_10(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -154,7 +154,7 @@ static void enc_45(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_46(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)(st->air_temp_raw - 40));
+    w1(out, len, st->air_temp_raw);
 }
 
 static void enc_49(const VehicleState* st, uint8_t* out, uint8_t* len) {
@@ -170,7 +170,7 @@ static void enc_51(const VehicleState* st, uint8_t* out, uint8_t* len) {
 }
 
 static void enc_5C(const VehicleState* st, uint8_t* out, uint8_t* len) {
-    w1(out, len, (uint8_t)(st->oil_temp_raw - 40));
+    w1(out, len, st->oil_temp_raw);
 }
 
 static void enc_5E(const VehicleState* st, uint8_t* out, uint8_t* len) {

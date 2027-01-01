@@ -12,11 +12,13 @@ int test_vehicle_dynamic(void) {
 
     // Cold idle is elevated and decays as coolant warms.
     vehicle_init(&st, &cfg);
+    st.coolant_c = 20.0f;
     st.coolant_raw = 60; // 20 C
     st.rpm = 0;
     st.engine_running = true;
     step(&st, 10, 100);
     int rpm_cold = st.rpm;
+    st.coolant_c = 89.0f;
     st.coolant_raw = 129; // 89 C
     st.rpm = 0;
     step(&st, 10, 100);
@@ -25,7 +27,9 @@ int test_vehicle_dynamic(void) {
 
     // Oil warms more slowly than coolant.
     vehicle_init(&st, &cfg);
+    st.coolant_c = 20.0f;
     st.coolant_raw = 60;
+    st.oil_c = 20.0f;
     st.oil_temp_raw = 60;
     st.engine_running = true;
     step(&st, 50, 100);

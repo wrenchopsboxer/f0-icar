@@ -156,7 +156,7 @@ static void sim_cb(void* ctx) {
         }
     }
 
-    uint32_t dt = 100 * obdsim_mult(app->time_mult_idx);
+    uint32_t dt = 100; // live scenes run at 1x: one real second = one model second
     app->sim_ms += dt;
 
     furi_mutex_acquire(app->vlock, FuriWaitForever);
@@ -176,7 +176,11 @@ static void sim_cb(void* ctx) {
             app->replay_on = false; // EOF
         }
     } else {
-        scenario_apply(&app->vstate, app->scenario, app->sim_ms);
+        if(app->scene_active != app->scenario) {
+            scene_enter(&app->vstate, app->scenario);
+            app->scene_active = app->scenario;
+        }
+        scene_step(&app->vstate, app->scenario, dt);
         vehicle_step(&app->vstate, dt);
     }
     furi_mutex_release(app->vlock);
@@ -256,16 +260,9 @@ static bool obdsim_input(InputEvent* e, void* ctx) {
             if(app->menu_cursor + 1 < SCEN_COUNT + 2) app->menu_cursor++;
             return true;
         }
-        if(e->key == InputKeyLeft && short_) {
-            if(app->time_mult_idx) app->time_mult_idx--;
-            return true;
-        }
-        if(e->key == InputKeyRight && short_) {
-            if(app->time_mult_idx + 1 < OBSDIM_MULT_COUNT) app->time_mult_idx++;
-            return true;
-        }
         if(e->key == InputKeyOk && (short_ || e->type == InputTypeLong)) {
             if(app->menu_cursor < SCEN_COUNT) {
+                if(app->replay_on) replay_toggle(app); // stop replay, resume live
                 app->scenario = (ScenarioId)app->menu_cursor;
             } else if(app->menu_cursor == SCEN_COUNT) {
                 faults_toggle(app);
@@ -323,6 +320,7 @@ int32_t obdsim_app(void* p) {
     ObdsimApp* app = calloc(1, sizeof(ObdsimApp));
     obd_config_load(&app->cfg, OBSDIM_CFG_PATH);
     app->scenario = app->cfg.scenario;
+    app->scene_active = (ScenarioId)0xFF; // force scene_enter on first tick
     app->time_mult_idx = app->cfg.time_mult_idx;
 
     obdsim_transport_init(&app->transport, 23);

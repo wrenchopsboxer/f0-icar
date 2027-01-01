@@ -30,6 +30,10 @@ typedef struct {
 
 void scenario_set_config(const ScenarioConfig* cfg);
 const char* scenario_name(ScenarioId id);
-// Apply a scenario to the state at simulation time t_ms. Dynamic scenarios set
-// the driving inputs (accelerator/throttle); vehicle_step then evolves them.
-void scenario_apply(VehicleState* st, ScenarioId id, uint32_t t_ms);
+// One-shot scene entry: resets scene elapsed time, scene targets and faults,
+// applies cold presets, and keeps physical continuity otherwise. Call once per
+// selection (startup, menu change, tests); the next 100 ms tick applies it.
+void scene_enter(VehicleState* st, ScenarioId id);
+// Per-tick scripted inputs and target ramps for the active scene. Advances
+// scene elapsed time; call before vehicle_step.
+void scene_step(VehicleState* st, ScenarioId id, uint32_t dt_ms);

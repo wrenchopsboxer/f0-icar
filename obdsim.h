@@ -43,6 +43,7 @@ typedef struct {
     uint8_t menu_cursor; // scenario list cursor
     uint8_t time_mult_idx; // index into obdsim time multipliers
     ScenarioId scenario; // active driving scenario
+    ScenarioId scene_active; // scene already entered (avoids re-entering)
     uint64_t sim_ms; // accumulated simulation time
     uint32_t real_ms; // wall-clock ms (statistics window)
     Replay replay; // CSV trip replay

@@ -25,6 +25,15 @@ void vehicle_init(VehicleState* st, const VehicleConfig* cfg) {
     st->ambient_raw = 20 + 40;
     st->voltage_mv = 12600;
     st->charge_mv = 14000;
+    st->coolant_c = st->coolant_raw - 40;
+    st->oil_c = st->oil_temp_raw - 40;
+    st->cvt_c = st->cvt_temp_raw - 40;
+    st->cool_target_c = 89.0f;
+    st->oil_target_c = 95.0f;
+    st->cvt_target_c = 72.0f;
+    st->charge_target_mv = 14400;
+    st->scene_ms = 0;
+    st->cranking = false;
     st->fuel_level_raw = 180;
     st->fuel_consumed_ml = 0;
     st->maf_raw = 300;
@@ -57,8 +66,9 @@ void vehicle_step(VehicleState* st, uint32_t dt_ms) {
     engine_step(st, dt_ms);
     transmission_step(st, dt_ms);
 
-    // Speed ramps gradually toward an accelerator-derived target.
-    int target = st->accelerator_raw * 120 / 255;
+    // Speed ramps gradually toward an accelerator-derived target. A stopped
+    // engine cannot drive away.
+    int target = st->engine_running ? st->accelerator_raw * 120 / 255 : 0;
     int max_step = 20 * (int)dt_ms / 1000; // 20 km/h per second
     if(max_step < 1 && dt_ms > 0) max_step = 1;
     int ds = target - st->speed_kmh;

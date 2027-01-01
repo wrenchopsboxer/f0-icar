@@ -17,6 +17,8 @@ extern int test_commlog(void);
 extern int test_config(void);
 extern int test_replay(void);
 extern int test_e2e_commands(void);
+extern int test_e2e_scenes(void);
+extern int test_scenes(void);
 
 int main(void) {
     int r = 0;
@@ -37,6 +39,8 @@ int main(void) {
     r |= test_config();
     r |= test_replay();
     r |= test_e2e_commands();
+    r |= test_e2e_scenes();
+    r |= test_scenes();
     if(r == 0) printf("all tests passed\n");
     return r ? 1 : 0;
 }

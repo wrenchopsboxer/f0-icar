@@ -19,13 +19,13 @@ int test_obd_pids(void) {
     enc(0x0C, &st, out, &len);
     assert(out[0] == 0x0C && out[1] == 0x84);
 
-    // Coolant (05): A = raw - 40
-    st.coolant_raw = 90;
+    // Coolant (05): A = raw (field stores degC + 40)
+    st.coolant_raw = 130; // 90 C
     enc(0x05, &st, out, &len);
-    assert(len == 1 && out[0] == 50);
-    st.coolant_raw = 255; // saturation boundary -> 215
+    assert(len == 1 && out[0] == 130);
+    st.coolant_raw = 255; // saturation boundary
     enc(0x05, &st, out, &len);
-    assert(out[0] == 215);
+    assert(out[0] == 255);
 
     // Speed (0D): A = raw
     st.speed_kmh = 60;
