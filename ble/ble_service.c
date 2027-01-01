@@ -93,10 +93,14 @@ static BleEventAckStatus obdsim_svc_event_handler(void* event, void* context) {
     BleEvtBlecoreAci* blecore_evt = (BleEvtBlecoreAci*)event_pckt->data;
 
     if(event_pckt->evt != HCI_VENDOR_SPECIFIC_DEBUG_EVT_CODE) return ret;
+    FURI_LOG_D(TAG, "vendor evt ecode=%04x", blecore_evt->ecode);
     if(blecore_evt->ecode != ACI_GATT_ATTRIBUTE_MODIFIED_VSEVT_CODE) return ret;
 
     aci_gatt_attribute_modified_event_rp0* attr =
         (aci_gatt_attribute_modified_event_rp0*)blecore_evt->data;
+    FURI_LOG_D(
+        TAG, "attr mod h=%u len=%u (write_h=%u notify_h=%u)", attr->Attr_Handle,
+        attr->Attr_Data_Length, svc->write_char.handle, svc->notify_char.handle);
 
     const uint16_t write_h = svc->write_char.handle;
     // CCCD sits two handles past the characteristic declaration (value at +1).
