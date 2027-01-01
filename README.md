@@ -60,8 +60,10 @@ interface.
 - On the Flipper screen:
   - **Dashboard** shows BLE state, scenario, engine, RPM/SPD/ECT/BAT and faults.
   - **Up/Down** ramps the accelerator; **OK** toggles the engine.
-  - **Left/Right** switches dashboard pages (live info / stats).
+  - **Left/Right** cycles the screens round-robin: live → stats → menu →
+    comm log (and backwards).
   - **OK (long)** opens the **menu**: a scenario list (Up/Down cursor, OK
     applies, e.g. engine overheat), plus **Faults** and **Replay** toggles;
-    Left/Right changes the time multiplier, Back returns.
-  - From the stats page, **OK** opens the comm log; **Back** returns.
+    Left/Right changes the time multiplier.
+  - From the stats page, **OK** opens the comm log.
+  - **Back** exits the app from any screen.
