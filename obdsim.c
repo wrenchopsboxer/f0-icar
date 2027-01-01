@@ -361,6 +361,7 @@ int32_t obdsim_app(void* p) {
     app->rxq = furi_message_queue_alloc(sizeof(RxBuf*), 16);
     app->worker = furi_thread_alloc();
     furi_thread_set_name(app->worker, "ObdsimWorker");
+    furi_thread_set_stack_size(app->worker, 4096); // on_cmd + elm327_handle_at frames
     furi_thread_set_callback(app->worker, worker);
     furi_thread_set_context(app->worker, app);
     app->running = true;
