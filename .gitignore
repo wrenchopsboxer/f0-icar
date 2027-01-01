@@ -4,3 +4,4 @@ build/
 *.o
 *.a
 .superpowers/
+__pycache__/
